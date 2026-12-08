@@ -4,10 +4,6 @@
     {
         public string HistoricalPeriod { get; set; } = string.Empty;
 
-        public bool isFree { get; set; }
-        public abstract string GetCategorySummary()
-        {
-
-        }
+        public override string GetCategorySummary() => $"Historical Period: {HistoricalPeriod}, Free Entry: {(isFree ? "Ücretsiz" : "Ücretli")}";
     }
 }

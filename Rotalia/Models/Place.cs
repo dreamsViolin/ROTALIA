@@ -12,6 +12,8 @@
 
         public string ImageURL {  get; set; } = string.Empty;
 
+        public bool isFree { get; set; }
+
         public double PCenterLat { get; set; }
         public double PCenterLng { get; set; }
 

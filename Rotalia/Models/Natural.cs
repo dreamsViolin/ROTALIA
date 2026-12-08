@@ -2,9 +2,8 @@
 {
     public class Natural : Place
     {
-        public abstract string GetCategorySummary()
-        {
+        public string ActivityType { get; set; } = string.Empty;
 
-        }
+        public override string GetCategorySummary() => $"Activity Type: {ActivityType}, Free Entry: {(isFree ? "Ücretsiz" : "Ücretli")}";
     }
 }
