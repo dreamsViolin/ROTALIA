@@ -2,7 +2,7 @@
 {
     public abstract class Place 
     {
-        public int PID { get; set; }
+        public int PlaceID { get; set; }
         
         public string PName { get; set; } = string.Empty;
 
@@ -12,7 +12,7 @@
 
         public string ImageURL {  get; set; } = string.Empty;
 
-        public bool isFree { get; set; }
+        public double? Rating { get; set; }
 
         public double PCenterLat { get; set; }
         public double PCenterLng { get; set; }

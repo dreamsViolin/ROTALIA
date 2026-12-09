@@ -4,6 +4,9 @@
     {
         public string ActivityType { get; set; } = string.Empty;
 
-        public override string GetCategorySummary() => $"Activity Type: {ActivityType}, Free Entry: {(isFree ? "Ücretsiz" : "Ücretli")}";
+        public bool HasParking { get; set; }
+
+        public override string GetCategorySummary() => $"Activity Type: {ActivityType}, Parking feature: {(HasParking ? "Var" : "Yok")}" +
+            $" Rate of likes : {Rating}";
     }
 }

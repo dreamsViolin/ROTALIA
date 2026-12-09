@@ -2,7 +2,7 @@
 {
     public class City
     {
-        public int CID { get; set; }
+        public int CityID { get; set; }
         public string CName { get; set; } = string.Empty;
         public double CenterLat { get; set; }
         public double CenterLng { get; set; }
