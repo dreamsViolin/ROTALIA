@@ -4,7 +4,8 @@
     gap: 12px;
 }
 
-.site-nav-link {
+::deep a.site-nav-link,
+::deep a.site-nav-link:visited {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -18,12 +19,14 @@
     transition: background-color 0.2s ease;
 }
 
-    .site-nav-link:hover {
+    ::deep a.site-nav-link:hover {
         background-color: #206873;
         color: #ffffff;
+        text-decoration: none;
     }
 
-    .site-nav-link.active {
+    ::deep a.site-nav-link.active {
         background-color: #206873;
         color: #ffffff;
+        text-decoration: none;
     }

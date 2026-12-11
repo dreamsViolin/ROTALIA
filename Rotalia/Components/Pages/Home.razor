@@ -1,7 +1,221 @@
 ﻿@page "/"
 
-<PageTitle>Home</PageTitle>
+@using Microsoft.EntityFrameworkCore
+@using Rotalia.Data
+@using Rotalia.Models
+@using Rotalia.Services
 
-<h1>Hello, world!</h1>
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject TripPlanningState TripState
 
-Welcome to your new app.
+<PageTitle>Gezi Bilgileri | ROTALIA</PageTitle>
+
+<div class="home-page">
+
+    <section class="page-intro">
+
+        <span class="page-kicker">ROTALIA GEZİ PLANLAYICI</span>
+
+        <h1>Bir sonraki keşfine hazır mısın?</h1>
+
+        <p>
+            Şehrini, gezi tarihini ve başlangıç konumunu belirle.
+            Sana özel bir keşif rotası oluşturalım.
+        </p>
+
+    </section>
+
+    <section class="trip-form-card">
+
+        <div class="card-heading">
+
+            <div class="step-number">01</div>
+
+            <div>
+                <h2>Gezi Bilgileri</h2>
+                <p>Gezi planını oluşturmak için bilgilerini gir.</p>
+            </div>
+
+        </div>
+
+        @if (isLoading)
+        {
+            <p>Şehirler yükleniyor...</p>
+        }
+        else if (!string.IsNullOrEmpty(databaseError))
+        {
+            <div class="database-message error-message" role="alert">
+                @databaseError
+            </div>
+        }
+        else if (availableCities.Count == 0)
+        {
+            <div class="database-message" role="status">
+                Henüz kayıtlı şehir bulunmuyor.
+                Şehir verileri eklendiğinde burada görüntülenecek.
+            </div>
+        }
+
+        <EditForm Model="@TripState.Request"
+                  OnValidSubmit="@SaveTripInformation">
+
+            <DataAnnotationsValidator />
+
+            <div class="form-grid">
+
+                <div class="form-field">
+
+                    <label for="city">Şehir</label>
+
+                    <InputSelect id="city"
+                                 class="form-select"
+                                 disabled="@(isLoading || availableCities.Count == 0)"
+                                 @bind-Value="TripState.Request.CityId">
+
+                        <option value="">Şehir seçiniz</option>
+
+                        @foreach (var city in availableCities)
+                        {
+                            <option value="@city.CityID">
+                                @city.CName
+                            </option>
+                        }
+
+                    </InputSelect>
+
+                    <ValidationMessage For="@(() => TripState.Request.CityId)" />
+
+                </div>
+
+                <div class="form-field">
+
+                    <label for="trip-date">Gezi Tarihi</label>
+
+                    <InputDate id="trip-date"
+                               class="form-control"
+                               min="@MinimumDate"
+                               @bind-Value="TripState.Request.TripDate" />
+
+                    <ValidationMessage For="@(() => TripState.Request.TripDate)" />
+
+                    @if (!string.IsNullOrEmpty(dateErrorMessage))
+                    {
+                        <span class="validation-message">
+                            @dateErrorMessage
+                        </span>
+                    }
+
+                </div>
+
+                <div class="form-field form-field-full">
+
+                    <label for="starting-location">
+                        Başlangıç Konumu
+                    </label>
+
+                    <InputText id="starting-location"
+                               class="form-control"
+                               placeholder="Örn. Ankara Garı, oteliniz veya adresiniz"
+                               maxlength="200"
+                               @bind-Value="TripState.Request.StartingLocation" />
+
+                    <ValidationMessage For="@(() => TripState.Request.StartingLocation)" />
+
+                </div>
+
+            </div>
+
+            <div class="form-actions">
+
+                <button type="submit"
+                        class="submit-button"
+                        disabled="@(isLoading || availableCities.Count == 0)">
+
+                    Gezi Planlamaya Başla
+                    <span aria-hidden="true">→</span>
+
+                </button>
+
+            </div>
+
+        </EditForm>
+
+        @if (!string.IsNullOrEmpty(successMessage))
+        {
+            <div class="success-message" role="status">
+                <strong>Gezi bilgilerin kaydedildi!</strong>
+                <p>@successMessage</p>
+            </div>
+        }
+
+    </section>
+
+</div>
+
+@code {
+
+    private List<City> availableCities = new();
+
+    private bool isLoading = true;
+
+    private string? databaseError;
+    private string? successMessage;
+    private string? dateErrorMessage;
+
+    private string MinimumDate =>
+        DateTime.Today.ToString("yyyy-MM-dd");
+
+    // Sayfa açıldığında şehirleri veritabanından getir.
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            availableCities = await db.Cities
+                .AsNoTracking()
+                .OrderBy(city => city.CName)
+                .ToListAsync();
+        }
+        catch (Exception)
+        {
+            databaseError =
+                "Şehir bilgileri alınamadı. Veritabanı bağlantısını kontrol edin.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void SaveTripInformation()
+    {
+        successMessage = null;
+        dateErrorMessage = null;
+
+        if (TripState.Request.TripDate.HasValue &&
+            TripState.Request.TripDate.Value.Date < DateTime.Today)
+        {
+            dateErrorMessage =
+                "Gezi tarihi bugün veya daha sonraki bir tarih olmalıdır.";
+
+            return;
+        }
+
+        var selectedCity = availableCities.FirstOrDefault(
+            city => city.CityID == TripState.Request.CityId);
+
+        if (selectedCity is null)
+        {
+            return;
+        }
+
+        TripState.Request.CityName = selectedCity.CName;
+
+        successMessage =
+            $"{selectedCity.CName} için gezi bilgileriniz hazır. " +
+            "Bir sonraki aşamada mekan seçim ekranına geçeceğiz.";
+    }
+
+}

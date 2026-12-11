@@ -1,0 +1,231 @@
+﻿
+.home-page {
+    max-width: 920px;
+    margin: 30px auto 50px;
+}
+
+/* INTRO */
+
+.page-intro {
+    text-align: center;
+    margin-bottom: 35px;
+}
+
+.page-kicker {
+    display: inline-block;
+    color: #287d89;
+    background-color: #e5f2f2;
+    padding: 8px 15px;
+    border-radius: 30px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+}
+
+.page-intro h1 {
+    margin-top: 18px;
+    color: #26383e;
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 750;
+}
+
+.page-intro p {
+    margin-top: 12px;
+    color: #75858a;
+    font-size: 16px;
+    line-height: 1.7;
+}
+
+/* FORM CARD */
+
+.trip-form-card {
+    background-color: #ffffff;
+    border: 1px solid #e5ebeb;
+    border-radius: 20px;
+    padding: 36px;
+    box-shadow: 0 12px 35px rgba(25, 60, 65, 0.06);
+}
+
+/* CARD HEADING */
+
+.card-heading {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+.step-number {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #e5f2f2;
+    color: #287d89;
+    border-radius: 14px;
+    font-weight: 800;
+    font-size: 18px;
+}
+
+.card-heading h2 {
+    font-size: 21px;
+    font-weight: 700;
+    color: #26383e;
+    margin: 0;
+}
+
+.card-heading p {
+    color: #89969a;
+    font-size: 13px;
+    margin: 5px 0 0;
+}
+
+/* FORM */
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.form-field-full {
+    grid-column: 1 / -1;
+}
+
+.form-field label {
+    color: #34484e;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+/* INPUTS */
+
+::deep .form-control,
+::deep .form-select {
+    min-height: 52px;
+    border: 1px solid #dce5e5;
+    border-radius: 10px;
+    padding: 12px 15px;
+    color: #26383e;
+    font-size: 14px;
+    background-color: #ffffff;
+    box-shadow: none;
+}
+
+    ::deep .form-control:focus,
+    ::deep .form-select:focus {
+        border-color: #287d89;
+        box-shadow: 0 0 0 3px rgba(40, 125, 137, 0.12);
+    }
+
+    ::deep .form-control::placeholder {
+        color: #a4afb2;
+    }
+
+::deep .validation-message {
+    color: #c0392b;
+    font-size: 12px;
+}
+
+/* DATABASE MESSAGE */
+
+.database-message {
+    margin-bottom: 22px;
+    padding: 14px 16px;
+    background-color: #eef5f5;
+    border-radius: 10px;
+    color: #46666b;
+    font-size: 14px;
+}
+
+    .database-message.error-message {
+        background-color: #fff0ef;
+        color: #a93226;
+    }
+
+/* BUTTON */
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 30px;
+}
+
+.submit-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 50px;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 10px;
+    background-color: #287d89;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+    .submit-button:hover:not(:disabled) {
+        background-color: #206873;
+        transform: translateY(-2px);
+    }
+
+    .submit-button:disabled {
+        background-color: #a8babb;
+        cursor: not-allowed;
+    }
+
+/* SUCCESS MESSAGE */
+
+.success-message {
+    margin-top: 25px;
+    padding: 16px;
+    background-color: #eaf5ef;
+    border: 1px solid #c9e5d4;
+    border-radius: 10px;
+    color: #286444;
+    font-size: 14px;
+}
+
+    .success-message p {
+        margin: 6px 0 0;
+    }
+
+/* RESPONSIVE */
+
+@media (max-width: 640px) {
+
+    .home-page {
+        margin-top: 10px;
+    }
+
+    .trip-form-card {
+        padding: 22px;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .form-field-full {
+        grid-column: auto;
+    }
+
+    .form-actions {
+        justify-content: stretch;
+    }
+
+    .submit-button {
+        width: 100%;
+    }
+}
