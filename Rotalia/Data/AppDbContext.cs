@@ -11,5 +11,8 @@ namespace Rotalia.Data
         }
         public DbSet<City> Cities { get; set; }
         public DbSet<Place> Places { get; set; }
+        public DbSet<Cultural> Culturals { get; set; }
+        public DbSet<Historical> Historicals { get; set; }
+        public DbSet<Natural> Naturals { get; set; }
     }
 }
