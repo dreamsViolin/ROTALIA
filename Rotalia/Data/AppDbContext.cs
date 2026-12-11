@@ -11,5 +11,14 @@ namespace Rotalia.Data
         }
         public DbSet<City> Cities { get; set; }
         public DbSet<Place> Places { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<Historical>();
+            modelBuilder.Entity<Natural>();
+            modelBuilder.Entity<Cultural>();
+        }
     }
 }
