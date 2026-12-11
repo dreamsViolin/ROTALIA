@@ -1,0 +1,142 @@
+.app-shell {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-color: #f5f8f8;
+    color: #26383e;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* HEADER */
+
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background-color: #ffffff;
+    border-bottom: 1px solid #e5ebeb;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+}
+
+.header-inner {
+    width: min(1400px, calc(100% - 64px));
+    min-height: 76px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+/* LOGO */
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: #26383e;
+}
+
+.brand-mark {
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #287d89;
+    color: #ffffff;
+    border-radius: 12px;
+    font-size: 21px;
+    font-weight: 700;
+}
+
+.brand-text {
+    font-size: 22px;
+    font-weight: 750;
+    letter-spacing: 1.5px;
+}
+
+/* MAIN CONTENT */
+
+.main-content {
+    flex: 1;
+    width: 100%;
+    padding: 36px 0 56px;
+}
+
+.content-container {
+    width: min(1400px, calc(100% - 64px));
+    margin: 0 auto;
+}
+
+/* FOOTER */
+
+.site-footer {
+    border-top: 1px solid #e5ebeb;
+    background-color: #ffffff;
+}
+
+.footer-inner {
+    width: min(1400px, calc(100% - 64px));
+    min-height: 64px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #75858a;
+    font-size: 13px;
+}
+
+/* BLAZOR ERROR UI */
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: #fff3cd;
+    color: #664d03;
+    bottom: 0;
+    left: 0;
+    display: none;
+    position: fixed;
+    width: 100%;
+    padding: 12px 20px;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        position: absolute;
+        right: 15px;
+        top: 10px;
+        cursor: pointer;
+    }
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 640px) {
+
+    .header-inner,
+    .content-container,
+    .footer-inner {
+        width: calc(100% - 32px);
+    }
+
+    .header-inner {
+        min-height: 68px;
+        gap: 12px;
+    }
+
+    .brand-text {
+        font-size: 18px;
+    }
+
+    .main-content {
+        padding: 24px 0 36px;
+    }
+
+    .footer-inner {
+        padding: 15px 0;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+}

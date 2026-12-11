@@ -1,0 +1,32 @@
+.site-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+::deep a.site-nav-link,
+::deep a.site-nav-link:visited {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 11px 22px;
+    border-radius: 10px;
+    background-color: #287d89;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.2s ease;
+}
+
+    ::deep a.site-nav-link:hover {
+        background-color: #206873;
+        color: #ffffff;
+        text-decoration: none;
+    }
+
+    ::deep a.site-nav-link.active {
+        background-color: #206873;
+        color: #ffffff;
+        text-decoration: none;
+    }
