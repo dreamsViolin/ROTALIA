@@ -10,8 +10,8 @@ using Rotalia.Data;
 namespace Rotalia.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261211100049_Kurulum")]
-    partial class Kurulum
+    [Migration("20261211224501_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
