@@ -10,8 +10,8 @@ using Rotalia.Data;
 namespace Rotalia.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261211224501_InitialCreate")]
-    partial class InitialCreate
+    [Migration("20261215054901_Kurulum")]
+    partial class Kurulum
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -78,6 +78,10 @@ namespace Rotalia.Migrations
 
                     b.Property<double?>("Rating")
                         .HasColumnType("REAL");
+
+                    b.Property<string>("WorkingHours")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.HasKey("PlaceID");
 

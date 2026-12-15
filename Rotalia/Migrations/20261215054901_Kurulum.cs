@@ -1,11 +1,11 @@
-﻿  using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace Rotalia.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialCreate : Migration
+    public partial class Kurulum : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -35,6 +35,7 @@ namespace Rotalia.Migrations
                     Address = table.Column<string>(type: "TEXT", nullable: false),
                     Description = table.Column<string>(type: "TEXT", nullable: false),
                     ImageURL = table.Column<string>(type: "TEXT", nullable: false),
+                    WorkingHours = table.Column<string>(type: "TEXT", nullable: false),
                     Rating = table.Column<double>(type: "REAL", nullable: true),
                     PCenterLat = table.Column<double>(type: "REAL", nullable: false),
                     PCenterLng = table.Column<double>(type: "REAL", nullable: false),

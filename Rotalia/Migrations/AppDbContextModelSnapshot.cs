@@ -76,6 +76,10 @@ namespace Rotalia.Migrations
                     b.Property<double?>("Rating")
                         .HasColumnType("REAL");
 
+                    b.Property<string>("WorkingHours")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("PlaceID");
 
                     b.HasIndex("CityID");
