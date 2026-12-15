@@ -1,11 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Rotalia.Components;
 using Rotalia.Data;
+using Rotalia.Models;
 using Rotalia.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
+builder.Services.Configure<ApiAyar>(builder.Configuration.GetSection("ApiKeys"));//api bağlantısı
+
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
