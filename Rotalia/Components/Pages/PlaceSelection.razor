@@ -8,7 +8,9 @@
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject TripPlanningState TripState
 @inject PlaceService PlaceService
+@inject GooglePlacesService GooglePlacesService
 @inject NavigationManager Navigation
+@inject ILogger<PlaceSelection> Logger
 
 <PageTitle>Şehir / Kategori Seçimi | ROTALIA</PageTitle>
 
@@ -234,11 +236,8 @@
                 .OrderBy(c => c.CName)
                 .ToListAsync();
 
-            if (PlaceService.GetAllPlaces().Count == 0)
-            {
-                List<GooglePlaceResult> temporaryPlaces = PlaceService.GetTemporaryTestPlaces(availableCities);
-                PlaceService.SetPlaces(temporaryPlaces);
-            }
+            List<GooglePlaceResult> places = await GooglePlacesService.GetPlacesForCitiesAsync(availableCities);
+            PlaceService.SetPlaces(places);
 
             if (TripState.Request.CityId.HasValue)
             {
@@ -248,9 +247,10 @@
 
             ApplyFilters();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            errorMessage = "Mekân bilgileri yüklenirken bir hata oluştu.";
+            Logger.LogError(ex, "Mekân bilgileri yüklenirken hata oluştu.");
+            errorMessage = $"Mekân bilgileri yüklenemedi: {ex.Message}";
         }
         finally
         {
