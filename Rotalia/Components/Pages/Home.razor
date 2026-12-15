@@ -7,6 +7,7 @@
 
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject TripPlanningState TripState
+@inject NavigationManager Navigation
 
 <PageTitle>Gezi Bilgileri | ROTALIA</PageTitle>
 
@@ -213,9 +214,7 @@
 
         TripState.Request.CityName = selectedCity.CName;
 
-        successMessage =
-            $"{selectedCity.CName} için gezi bilgileriniz hazır. " +
-            "Bir sonraki aşamada mekan seçim ekranına geçeceğiz.";
+        Navigation.NavigateTo("/mekan-secimi");
     }
 
 }

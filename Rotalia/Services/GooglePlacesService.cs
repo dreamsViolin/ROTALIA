@@ -1,0 +1,192 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Rotalia.Models;
+
+namespace Rotalia.Services
+{
+    public class GooglePlacesService
+    {
+        private const string SearchTextUrl = "https://places.googleapis.com/v1/places:searchText";
+        private const string FieldMask =
+            "places.id,places.displayName,places.formattedAddress,places.primaryType,places.types," +
+            "places.location,places.rating,places.regularOpeningHours,places.editorialSummary," +
+            "places.photos,places.websiteUri,places.parkingOptions";
+
+        private static readonly HashSet<string> SupportedCities = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Ankara", "İzmir", "Bolu", "Eskişehir"
+        }; 
+
+        private readonly HttpClient _httpClient;
+        private readonly IConfiguration _configuration;
+
+        public GooglePlacesService(HttpClient httpClient, IConfiguration configuration)
+        {
+            _httpClient = httpClient;
+            _configuration = configuration;
+        }
+
+        public async Task<List<GooglePlaceResult>> GetPlacesForCitiesAsync(List<City> cities, int maxPerCategory = 5)
+        {
+            List<GooglePlaceResult> allResults = new();
+            HashSet<string> seenIds = new(StringComparer.OrdinalIgnoreCase);
+
+            foreach (City city in cities)
+            {
+                if (!SupportedCities.Contains(city.CName))
+                {
+                    continue;
+                }
+
+                List<GooglePlaceResult> cityPlaces = await GetPlacesByCityAsync(city, maxPerCategory);
+
+                foreach (GooglePlaceResult item in cityPlaces)
+                {
+                    if (seenIds.Add(item.GooglePlaceId))
+                    {
+                        allResults.Add(item);
+                    }
+                }
+            }
+
+            return allResults;
+        }
+
+        public async Task<List<GooglePlaceResult>> GetPlacesByCityAsync(City city, int maxPerCategory = 5)
+        {
+            List<GooglePlaceResult> results = new();
+            HashSet<string> seenIds = new(StringComparer.OrdinalIgnoreCase);
+
+            var queries = new List<(string Category, string TextQuery)>
+            {
+                ("Historical", $"{city.CName} tarihi yerler"),
+                ("Cultural", $"{city.CName} müze ve kültür merkezleri"),
+                ("Natural", $"{city.CName} doğal park ve tabiat alanları")
+            };
+
+            foreach (var query in queries)
+            {
+                List<GooglePlaceDto> dtos = await SearchTextAsync(query.TextQuery, maxPerCategory);
+
+                foreach (GooglePlaceDto dto in dtos)
+                {
+                    if (string.IsNullOrWhiteSpace(dto.Id) ||
+                        string.IsNullOrWhiteSpace(dto.DisplayName?.Text) ||
+                        dto.Location == null ||
+                        !seenIds.Add(dto.Id))
+                    {
+                        continue;
+                    }
+
+                    results.Add(MapToResult(dto, city, query.Category));
+                }
+            }
+
+            return results;
+        }
+
+        private async Task<List<GooglePlaceDto>> SearchTextAsync(string textQuery, int maxResultCount)
+        {
+            string apiKey = GetApiKey();
+
+            var body = new GoogleTextSearchRequest
+            {
+                TextQuery = textQuery,
+                LanguageCode = "tr",
+                RegionCode = "TR",
+                PageSize = maxResultCount
+            };
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, SearchTextUrl);
+            request.Headers.Add("X-Goog-Api-Key", apiKey);
+            request.Headers.Add("X-Goog-FieldMask", FieldMask);
+            request.Content = JsonContent.Create(body);
+
+            using HttpResponseMessage response = await _httpClient.SendAsync(request);
+            string json = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    $"Google Places API hatası ({(int)response.StatusCode}): {json}");
+            }
+
+            GoogleTextSearchResponse? parsed = JsonSerializer.Deserialize<GoogleTextSearchResponse>(json);
+            return parsed?.Places ?? new List<GooglePlaceDto>();
+        }
+
+        private static GooglePlaceResult MapToResult(GooglePlaceDto dto, City city, string category)
+        {
+            List<string> photoRefs = dto.Photos
+                .Where(p => !string.IsNullOrWhiteSpace(p.Name))
+                .Take(2)
+                .Select(p => p.Name)
+                .ToList();
+
+            string workingHours = dto.RegularOpeningHours?.WeekdayDescriptions != null &&
+                                  dto.RegularOpeningHours.WeekdayDescriptions.Count > 0
+                ? string.Join(" | ", dto.RegularOpeningHours.WeekdayDescriptions)
+                : string.Empty;
+
+            bool? parkingStatus = dto.ParkingOptions?.GetParkingStatus();
+
+            Place place = CreatePlaceByCategory(dto, category, parkingStatus);
+            place.PName = dto.DisplayName!.Text;
+            place.Address = dto.FormattedAddress ?? string.Empty;
+            place.Description = dto.EditorialSummary?.Text ?? string.Empty;
+            place.ImageURL = string.Empty;
+            place.WorkingHours = workingHours;
+            place.Rating = dto.Rating;
+            place.PCenterLat = dto.Location!.Latitude;
+            place.PCenterLng = dto.Location!.Longitude;
+            place.CityID = city.CityID;
+
+            return new GooglePlaceResult
+            {
+                GooglePlaceId = dto.Id,
+                Category = category,
+                Place = place,
+                PhotoReferences = photoRefs,
+                ParkingAvailable = parkingStatus
+            };
+        }
+
+        private static Place CreatePlaceByCategory(GooglePlaceDto dto, string category, bool? parkingStatus)
+        {
+            if (category == "Historical")
+            {
+                return new Historical
+                {
+                    HistoricalPeriod = string.Empty
+                };
+            }
+
+            if (category == "Cultural")
+            {
+                return new Cultural
+                {
+                    EventCategory = dto.PrimaryType ?? string.Empty,
+                    WebsiteURL = dto.WebsiteUri ?? string.Empty
+                };
+            }
+
+            return new Natural
+            {
+                ActivityType = dto.PrimaryType ?? string.Empty,
+                HasParking = parkingStatus == true
+            };
+        }
+
+        private string GetApiKey()
+        {
+            string? apiKey = _configuration["GooglePlaces:ApiKey"];
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                throw new InvalidOperationException("GooglePlaces:ApiKey yapılandırmada bulunamadı.");
+            }
+
+            return apiKey.Trim();
+        }
+    }
+}
+

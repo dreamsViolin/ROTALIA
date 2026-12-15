@@ -1,0 +1,384 @@
+@page "/mekan-secimi"
+
+@using Microsoft.EntityFrameworkCore
+@using Rotalia.Data
+@using Rotalia.Models
+@using Rotalia.Services
+
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject TripPlanningState TripState
+@inject PlaceService PlaceService
+@inject NavigationManager Navigation
+
+<PageTitle>Şehir / Kategori Seçimi | ROTALIA</PageTitle>
+
+<section class="place-panel">
+
+    <header class="panel-header">
+        <h1>Şehir / Kategori Seçimi</h1>
+
+        <div class="trip-info-row">
+            <span><strong>Şehir:</strong> @(string.IsNullOrWhiteSpace(TripState.Request.CityName) ? "Seçilmedi" : TripState.Request.CityName)</span>
+            <span><strong>Tarih:</strong> @(TripState.Request.TripDate.HasValue ? TripState.Request.TripDate.Value.ToString("dd.MM.yyyy") : "Belirtilmedi")</span>
+            <span><strong>Başlangıç:</strong> @(string.IsNullOrWhiteSpace(TripState.Request.StartingLocation) ? "Belirtilmedi" : TripState.Request.StartingLocation)</span>
+        </div>
+
+        @if (!TripState.Request.CityId.HasValue)
+        {
+            <div class="panel-notice">
+                Gezi bilgileri henüz girilmedi.
+                <button type="button" class="inline-link" @onclick="GoToHome">Ana sayfadan seç</button>
+            </div>
+        }
+
+        <div class="filter-bar">
+            <select class="filter-select" aria-label="Şehir filtresi" value="@selectedCityIdText" @onchange="OnCityChanged">
+                <option value="">Tüm Şehirler</option>
+                @foreach (City city in availableCities)
+                {
+                    <option value="@city.CityID">@city.CName</option>
+                }
+            </select>
+
+            <select class="filter-select" aria-label="Kategori filtresi" value="@selectedCategory" @onchange="OnCategoryChanged">
+                <option value="">Tüm Kategoriler</option>
+                <option value="Historical">Tarihi Yerler</option>
+                <option value="Cultural">Kültürel Mekânlar</option>
+                <option value="Natural">Parklar &amp; Doğal Alanlar</option>
+            </select>
+
+            <select class="filter-select" aria-label="Puan filtresi" value="@selectedMinRatingText" @onchange="OnRatingChanged">
+                <option value="">Tüm Puanlar</option>
+                <option value="4.0">4.0+</option>
+                <option value="4.5">4.5+</option>
+                <option value="4.7">4.7+</option>
+            </select>
+
+            <button type="button" class="clear-filter-btn" @onclick="ClearFilters" title="Filtreleri Temizle">
+                Temizle
+            </button>
+        </div>
+    </header>
+
+    @if (isLoading)
+    {
+        <div class="panel-message">Mekânlar yükleniyor...</div>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="panel-message error-message">@errorMessage</div>
+    }
+    else if (filteredPlaces.Count == 0)
+    {
+        <div class="panel-message">Seçilen filtrelere uygun mekân bulunamadı.</div>
+    }
+    else
+    {
+        @foreach (var group in GetCategoryGroups())
+        {
+            <div class="category-group">
+                <div class="category-title">Kategori</div>
+                <div class="category-subtitle">@group.Subtitle</div>
+
+                <ul class="place-list">
+                    @foreach (GooglePlaceResult item in group.Items)
+                    {
+                        bool isSelected = IsSelected(item.GooglePlaceId);
+                        bool isExpanded = expandedPlaceId == item.GooglePlaceId;
+
+                        <li class="place-item @(isSelected ? "place-item-selected" : "")">
+                            <div class="place-row">
+                                <button type="button"
+                                        class="place-name-btn"
+                                        @onclick="() => ToggleDetails(item.GooglePlaceId)">
+                                    <span class="list-icon" aria-hidden="true">
+                                        <span></span>
+                                        <span></span>
+                                        <span></span>
+                                    </span>
+                                    <span class="place-name-text">@item.Place.PName</span>
+                                </button>
+
+                                <div class="row-actions">
+                                    @if (isSelected)
+                                    {
+                                        <button type="button"
+                                                class="action-btn action-btn-remove"
+                                                aria-label="Seçimden çıkar"
+                                                title="Seçimden çıkar"
+                                                @onclick="() => RemovePlace(item.GooglePlaceId)">
+                                            −
+                                        </button>
+                                        <button type="button"
+                                                class="action-btn action-btn-added"
+                                                aria-label="Seçildi"
+                                                title="Seçildi"
+                                                disabled>
+                                            +
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="action-btn action-btn-add"
+                                                aria-label="Mekânı seç"
+                                                title="Mekânı seç"
+                                                @onclick="() => AddPlace(item)">
+                                            +
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+
+                            @if (isExpanded)
+                            {
+                                <div class="place-detail-box">
+                                    <div class="detail-photo">
+                                        @if (!string.IsNullOrWhiteSpace(item.Place.ImageURL))
+                                        {
+                                            <img src="@item.Place.ImageURL" alt="@item.Place.PName" />
+                                        }
+                                        else
+                                        {
+                                            <div class="detail-photo-empty">Fotoğraf henüz eklenmedi</div>
+                                        }
+                                    </div>
+
+                                    <div class="detail-content">
+                                        <div class="detail-badges">
+                                            <span class="detail-badge">@group.Subtitle</span>
+                                            <span class="detail-rating">
+                                                @(item.Place.Rating.HasValue ? $"★ {item.Place.Rating.Value:0.0}" : "Puan yok")
+                                            </span>
+                                        </div>
+
+                                        <p class="detail-desc">
+                                            @(string.IsNullOrWhiteSpace(item.Place.Description)
+                                                ? "Açıklama bulunmuyor."
+                                                : item.Place.Description)
+                                        </p>
+
+                                        <div class="detail-line">
+                                            <strong>Adres:</strong>
+                                            <span>@(string.IsNullOrWhiteSpace(item.Place.Address) ? "Belirtilmedi" : item.Place.Address)</span>
+                                        </div>
+
+                                        <div class="detail-line">
+                                            <strong>Çalışma Saatleri:</strong>
+                                            <span>@(string.IsNullOrWhiteSpace(item.Place.WorkingHours) ? "Belirtilmedi" : item.Place.WorkingHours)</span>
+                                        </div>
+
+                                        @if (item.Place is Natural)
+                                        {
+                                            <div class="detail-line">
+                                                <strong>Otopark:</strong>
+                                                <span>@GetParkingText(item.ParkingAvailable)</span>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    }
+
+    <footer class="panel-footer">
+        <div class="selected-summary">
+            <strong>Seçilen Mekânlar: @TripState.SelectedPlaces.Count</strong>
+            @if (TripState.SelectedPlaces.Count > 0)
+            {
+                <button type="button" class="inline-link" @onclick="ClearSelection">Tümünü temizle</button>
+            }
+        </div>
+
+        @if (TripState.SelectedPlaces.Count > 0)
+        {
+            <div class="selected-chips">
+                @foreach (GooglePlaceResult selected in TripState.SelectedPlaces)
+                {
+                    <span class="selected-chip">
+                        @selected.Place.PName
+                        <button type="button" class="chip-remove" @onclick="() => RemovePlace(selected.GooglePlaceId)">×</button>
+                    </span>
+                }
+            </div>
+        }
+    </footer>
+
+</section>
+
+@code {
+    private List<City> availableCities = new();
+    private List<GooglePlaceResult> filteredPlaces = new();
+
+    private readonly PlaceFilter filter = new();
+
+    private string selectedCityIdText = string.Empty;
+    private string selectedCategory = string.Empty;
+    private string selectedMinRatingText = string.Empty;
+    private string? expandedPlaceId;
+
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await using AppDbContext db = await DbFactory.CreateDbContextAsync();
+            availableCities = await db.Cities
+                .AsNoTracking()
+                .OrderBy(c => c.CName)
+                .ToListAsync();
+
+            if (PlaceService.GetAllPlaces().Count == 0)
+            {
+                List<GooglePlaceResult> temporaryPlaces = PlaceService.GetTemporaryTestPlaces(availableCities);
+                PlaceService.SetPlaces(temporaryPlaces);
+            }
+
+            if (TripState.Request.CityId.HasValue)
+            {
+                filter.CityID = TripState.Request.CityId.Value;
+                selectedCityIdText = TripState.Request.CityId.Value.ToString();
+            }
+
+            ApplyFilters();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Mekân bilgileri yüklenirken bir hata oluştu.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private List<(string Subtitle, List<GooglePlaceResult> Items)> GetCategoryGroups()
+    {
+        var groups = new List<(string Subtitle, List<GooglePlaceResult> Items)>();
+
+        List<GooglePlaceResult> historical = filteredPlaces.Where(p => p.Place is Historical).ToList();
+        if (historical.Count > 0)
+        {
+            groups.Add(("Tarihi Yerler", historical));
+        }
+
+        List<GooglePlaceResult> cultural = filteredPlaces.Where(p => p.Place is Cultural).ToList();
+        if (cultural.Count > 0)
+        {
+            groups.Add(("Kültürel Mekânlar", cultural));
+        }
+
+        List<GooglePlaceResult> natural = filteredPlaces.Where(p => p.Place is Natural).ToList();
+        if (natural.Count > 0)
+        {
+            groups.Add(("Parklar & Doğal Alanlar", natural));
+        }
+
+        return groups;
+    }
+
+    private void OnCityChanged(ChangeEventArgs e)
+    {
+        selectedCityIdText = e.Value?.ToString() ?? string.Empty;
+        filter.CityID = int.TryParse(selectedCityIdText, out int cityId) ? cityId : null;
+        ApplyFilters();
+    }
+
+    private void OnCategoryChanged(ChangeEventArgs e)
+    {
+        selectedCategory = e.Value?.ToString() ?? string.Empty;
+        filter.Category = string.IsNullOrWhiteSpace(selectedCategory) ? null : selectedCategory;
+        ApplyFilters();
+    }
+
+    private void OnRatingChanged(ChangeEventArgs e)
+    {
+        selectedMinRatingText = e.Value?.ToString() ?? string.Empty;
+        filter.MinRating = double.TryParse(
+            selectedMinRatingText,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out double rating)
+            ? rating
+            : null;
+        ApplyFilters();
+    }
+
+    private void ClearFilters()
+    {
+        selectedCityIdText = string.Empty;
+        selectedCategory = string.Empty;
+        selectedMinRatingText = string.Empty;
+
+        filter.CityID = null;
+        filter.Category = null;
+        filter.MinRating = null;
+
+        ApplyFilters();
+    }
+
+    private void ApplyFilters()
+    {
+        filteredPlaces = PlaceService.GetFilteredPlaces(filter);
+    }
+
+    private void ToggleDetails(string googlePlaceId)
+    {
+        expandedPlaceId = expandedPlaceId == googlePlaceId ? null : googlePlaceId;
+    }
+
+    private bool IsSelected(string googlePlaceId)
+    {
+        return TripState.SelectedPlaces.Any(p =>
+            p.GooglePlaceId.Equals(googlePlaceId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void AddPlace(GooglePlaceResult item)
+    {
+        if (!IsSelected(item.GooglePlaceId))
+        {
+            TripState.SelectedPlaces.Add(item);
+        }
+    }
+
+    private void RemovePlace(string googlePlaceId)
+    {
+        GooglePlaceResult? existing = TripState.SelectedPlaces.FirstOrDefault(p =>
+            p.GooglePlaceId.Equals(googlePlaceId, StringComparison.OrdinalIgnoreCase));
+
+        if (existing != null)
+        {
+            TripState.SelectedPlaces.Remove(existing);
+        }
+    }
+
+    private void ClearSelection()
+    {
+        TripState.SelectedPlaces.Clear();
+    }
+
+    private void GoToHome()
+    {
+        Navigation.NavigateTo("/");
+    }
+
+    private static string GetParkingText(bool? parkingAvailable)
+    {
+        if (parkingAvailable == true)
+        {
+            return "Var";
+        }
+
+        if (parkingAvailable == false)
+        {
+            return "Yok";
+        }
+
+        return "Bilinmiyor";
+    }
+}
