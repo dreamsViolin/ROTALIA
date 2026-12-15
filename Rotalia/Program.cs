@@ -17,8 +17,18 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<TripPlanningState>();
+builder.Services.AddScoped<PlaceService>();
+builder.Services.AddHttpClient<GooglePlacesService>();
 
 var app = builder.Build();
+
+// Uygulama başlarken 4 temel şehir veritabanında yoksa ekle
+using (var scope = app.Services.CreateScope())
+{
+    var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
+    using var db = dbFactory.CreateDbContext();
+    CitySeeder.SeedCities(db);
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
