@@ -29,7 +29,7 @@ namespace Rotalia.Services
         public async Task<List<GooglePlaceResult>> GetPlacesForCitiesAsync(List<City> cities, int maxPerCategory = 5)
         {
             List<GooglePlaceResult> allResults = new();
-            HashSet<string> seenIds = new(StringComparer.OrdinalIgnoreCase);
+            HashSet<(string GooglePlaceId, string Category)> seenPlaces = new();
 
             foreach (City city in cities)
             {
@@ -42,7 +42,7 @@ namespace Rotalia.Services
 
                 foreach (GooglePlaceResult item in cityPlaces)
                 {
-                    if (seenIds.Add(item.GooglePlaceId))
+                    if (seenPlaces.Add((item.GooglePlaceId, item.Category)))
                     {
                         allResults.Add(item);
                     }
@@ -55,7 +55,6 @@ namespace Rotalia.Services
         public async Task<List<GooglePlaceResult>> GetPlacesByCityAsync(City city, int maxPerCategory = 5)
         {
             List<GooglePlaceResult> results = new();
-            HashSet<string> seenIds = new(StringComparer.OrdinalIgnoreCase);
 
             var queries = new List<(string Category, string TextQuery)>
             {
@@ -66,6 +65,7 @@ namespace Rotalia.Services
 
             foreach (var query in queries)
             {
+                HashSet<string> seenCategoryIds = new(StringComparer.OrdinalIgnoreCase);
                 List<GooglePlaceDto> dtos = await SearchTextAsync(query.TextQuery, maxPerCategory);
 
                 foreach (GooglePlaceDto dto in dtos)
@@ -73,7 +73,7 @@ namespace Rotalia.Services
                     if (string.IsNullOrWhiteSpace(dto.Id) ||
                         string.IsNullOrWhiteSpace(dto.DisplayName?.Text) ||
                         dto.Location == null ||
-                        !seenIds.Add(dto.Id))
+                        !seenCategoryIds.Add(dto.Id))
                     {
                         continue;
                     }
