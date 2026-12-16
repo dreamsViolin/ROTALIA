@@ -15,6 +15,8 @@ builder.Services.AddRazorComponents()
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
     options.UseSqlite(
         builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddScoped(p =>
+    p.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContext());
 
 builder.Services.AddScoped<TripPlanningState>();
 builder.Services.AddScoped<PlaceService>();

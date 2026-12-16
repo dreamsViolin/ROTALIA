@@ -8,7 +8,6 @@
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject TripPlanningState TripState
 @inject PlaceService PlaceService
-@inject GooglePlacesService GooglePlacesService
 @inject NavigationManager Navigation
 @inject ILogger<PlaceSelection> Logger
 
@@ -169,14 +168,6 @@
                                             <strong>Çalışma Saatleri:</strong>
                                             <span>@(string.IsNullOrWhiteSpace(item.Place.WorkingHours) ? "Belirtilmedi" : item.Place.WorkingHours)</span>
                                         </div>
-
-                                        @if (item.Place is Natural)
-                                        {
-                                            <div class="detail-line">
-                                                <strong>Otopark:</strong>
-                                                <span>@GetParkingText(item.ParkingAvailable)</span>
-                                            </div>
-                                        }
                                     </div>
                                 </div>
                             }
@@ -236,8 +227,10 @@
                 .OrderBy(c => c.CName)
                 .ToListAsync();
 
-            List<GooglePlaceResult> places = await GooglePlacesService.GetPlacesForCitiesAsync(availableCities);
-            PlaceService.SetPlaces(places);
+            foreach (City city in availableCities)
+            {
+                await PlaceService.EnsureCityLoadedAsync(city.CityID);
+            }
 
             if (TripState.Request.CityId.HasValue)
             {
@@ -245,7 +238,7 @@
                 selectedCityIdText = TripState.Request.CityId.Value.ToString();
             }
 
-            ApplyFilters();
+            await ApplyFiltersAsync();
         }
         catch (Exception ex)
         {
@@ -283,21 +276,21 @@
         return groups;
     }
 
-    private void OnCityChanged(ChangeEventArgs e)
+    private async Task OnCityChanged(ChangeEventArgs e)
     {
         selectedCityIdText = e.Value?.ToString() ?? string.Empty;
         filter.CityID = int.TryParse(selectedCityIdText, out int cityId) ? cityId : null;
-        ApplyFilters();
+        await ApplyFiltersAsync();
     }
 
-    private void OnCategoryChanged(ChangeEventArgs e)
+    private async Task OnCategoryChanged(ChangeEventArgs e)
     {
         selectedCategory = e.Value?.ToString() ?? string.Empty;
         filter.Category = string.IsNullOrWhiteSpace(selectedCategory) ? null : selectedCategory;
-        ApplyFilters();
+        await ApplyFiltersAsync();
     }
 
-    private void OnRatingChanged(ChangeEventArgs e)
+    private async Task OnRatingChanged(ChangeEventArgs e)
     {
         selectedMinRatingText = e.Value?.ToString() ?? string.Empty;
         filter.MinRating = double.TryParse(
@@ -306,10 +299,10 @@
             out double rating)
             ? rating
             : null;
-        ApplyFilters();
+        await ApplyFiltersAsync();
     }
 
-    private void ClearFilters()
+    private async Task ClearFilters()
     {
         selectedCityIdText = string.Empty;
         selectedCategory = string.Empty;
@@ -319,12 +312,12 @@
         filter.Category = null;
         filter.MinRating = null;
 
-        ApplyFilters();
+        await ApplyFiltersAsync();
     }
 
-    private void ApplyFilters()
+    private async Task ApplyFiltersAsync()
     {
-        filteredPlaces = PlaceService.GetFilteredPlaces(filter);
+        filteredPlaces = await PlaceService.GetFilteredPlacesAsync(filter);
     }
 
     private void ToggleDetails(string googlePlaceId)
@@ -365,20 +358,5 @@
     private void GoToHome()
     {
         Navigation.NavigateTo("/");
-    }
-
-    private static string GetParkingText(bool? parkingAvailable)
-    {
-        if (parkingAvailable == true)
-        {
-            return "Var";
-        }
-
-        if (parkingAvailable == false)
-        {
-            return "Yok";
-        }
-
-        return "Bilinmiyor";
     }
 }

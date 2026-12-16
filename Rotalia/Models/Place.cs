@@ -2,6 +2,7 @@
 {
     public abstract class Place 
     {
+        public string? GooglePlaceId { get; set; }//null olabilir   
         public int PlaceID { get; set; }
         
         public string PName { get; set; } = string.Empty;

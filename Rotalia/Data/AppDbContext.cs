@@ -14,5 +14,14 @@ namespace Rotalia.Data
         public DbSet<Cultural> Culturals { get; set; }
         public DbSet<Historical> Historicals { get; set; }
         public DbSet<Natural> Naturals { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<Place>()
+                .HasIndex(p => p.GooglePlaceId)
+                .IsUnique();
+        }
     }
 }
