@@ -5,6 +5,7 @@
 @using Rotalia.Models
 @using Rotalia.Services
 @using System.Globalization
+@using Rotalia.Components.Shared
 
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject TripPlanningState TripState
@@ -471,47 +472,7 @@
 
             </section>
 
-            <!-- AI CHAT PLACEHOLDER -->
-
-            <section class="ai-card">
-
-                <div class="section-heading">
-                    <h2>Yapay Zekaya Sor</h2>
-                    <span class="ai-icon">✦</span>
-                </div>
-
-                <p class="card-description">
-                    Gezi tercihlerin için öneriler al.
-                </p>
-
-                <div class="ai-welcome-message">
-                    Merhaba! Gezi planını oluştururken sana yardımcı olacağım.
-                </div>
-
-                <div class="ai-suggestion">
-                    Ankara'da görülmesi gereken tarihi yerler neler?
-                </div>
-
-                <div class="ai-suggestion">
-                    Daha sakin ve doğal alanlar önerir misin?
-                </div>
-
-                <textarea class="chat-input"
-                          rows="3"
-                          disabled
-                          placeholder="Yapay zekaya bir soru yaz..."></textarea>
-
-                <button type="button"
-                        class="chat-submit-btn"
-                        disabled>
-                    Gönder
-                </button>
-
-                <span class="ai-coming-soon">
-                    Yapay zeka bağlantısı sonraki aşamada eklenecek.
-                </span>
-
-            </section>
+            <ChatPanel />
 
         </aside>
 
