@@ -26,7 +26,7 @@ namespace Rotalia.Services
             _configuration = configuration;
         }
 
-        public async Task<List<GooglePlaceResult>> GetPlacesForCitiesAsync(List<City> cities, int maxPerCategory = 5)
+        public async Task<List<GooglePlaceResult>> GetPlacesForCitiesAsync(List<City> cities, int maxPerCategory = 3)
         {
             List<GooglePlaceResult> allResults = new();
             HashSet<(string GooglePlaceId, string Category)> seenPlaces = new();
@@ -52,15 +52,19 @@ namespace Rotalia.Services
             return allResults;
         }
 
-        public async Task<List<GooglePlaceResult>> GetPlacesByCityAsync(City city, int maxPerCategory = 5)
+        public async Task<List<GooglePlaceResult>> GetPlacesByCityAsync(City city, int maxPerCategory = 3)
         {
             List<GooglePlaceResult> results = new();
 
             var queries = new List<(string Category, string TextQuery)>
             {
                 ("Historical", $"{city.CName} tarihi yerler"),
+                ("Historical", $"{city.CName} anıtlar"),
+                ("Historical", $"{city.CName} kaleler"),
                 ("Cultural", $"{city.CName} müze ve kültür merkezleri"),
-                ("Natural", $"{city.CName} doğal park ve tabiat alanları")
+                ("Cultural", $"{city.CName} sanat galerileri"),
+                ("Natural", $"{city.CName} doğal parklar"),
+                ("Natural", $"{city.CName} tabiat alanları")
             };
 
             foreach (var query in queries)
