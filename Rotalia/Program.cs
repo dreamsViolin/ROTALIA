@@ -7,6 +7,8 @@ using Rotalia.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
+builder.Services.AddHttpClient<OpenRouteService>();//openrouteservice api bağlantısı
+
 builder.Services.Configure<ApiAyar>(builder.Configuration.GetSection("ApiKeys"));//api bağlantısı
 
 builder.Services.AddRazorComponents()
@@ -18,9 +20,9 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 builder.Services.AddScoped(p =>
     p.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContext());
 
-builder.Services.AddScoped<TripPlanningState>();
-builder.Services.AddScoped<PlaceService>();
-builder.Services.AddHttpClient<GooglePlacesService>();
+builder.Services.AddScoped<TripPlanningState>();//gezi planlama durumu
+builder.Services.AddScoped<PlaceService>();//mekan servisi
+builder.Services.AddHttpClient<GooglePlacesService>();//google places api bağlantısı
 
 var app = builder.Build();
 

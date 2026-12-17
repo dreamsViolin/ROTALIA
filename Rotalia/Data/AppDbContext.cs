@@ -15,12 +15,18 @@ namespace Rotalia.Data
         public DbSet<Historical> Historicals { get; set; }
         public DbSet<Natural> Naturals { get; set; }
 
+        public DbSet<TravelDuration> TravelDurations { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.Entity<Place>()
                 .HasIndex(p => p.GooglePlaceId)
+                .IsUnique();
+            
+            modelBuilder.Entity<TravelDuration>()// a->b formunu tekrar kaydetmesini engelliyormuş ?????
+                .HasIndex(t => new { t.CityId, t.FromPlaceId, t.ToPlaceId })
                 .IsUnique();
         }
     }

@@ -4,7 +4,7 @@
     {
         public string GooglePlaces { get; set; } = string.Empty;
 
-        public string OpenRouteService { get; set; } = string.Empty;
+        public string OpenRouteServiceKey { get; set; } = string.Empty;
 
     }
 }

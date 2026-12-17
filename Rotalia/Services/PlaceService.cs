@@ -6,16 +6,18 @@ namespace Rotalia.Services
 {
     public class PlaceService
     {
+        private readonly OpenRouteService _openRouteService;
         private readonly AppDbContext _dbContext;
         private readonly GooglePlacesService _googlePlacesService;
 
-        public PlaceService(AppDbContext dbContext, GooglePlacesService googlePlacesService)
+        public PlaceService(AppDbContext dbContext,GooglePlacesService googlePlacesService,OpenRouteService openRouteService)
         {
             _dbContext = dbContext;
             _googlePlacesService = googlePlacesService;
+            _openRouteService = openRouteService;
         }
 
-     
+
         public async Task EnsureCityLoadedAsync(int cityId)// Şehir daha önce yüklenmediyse API'den çeker ve veritabanına kaydeder
         {
             City? city = await _dbContext.Cities.FindAsync(cityId);
@@ -58,6 +60,7 @@ namespace Rotalia.Services
             // İşlem bitti, şehri "yüklendi" olarak işaretle ve kaydet
             city.PlacesLoaded = DateTime.UtcNow;
             await _dbContext.SaveChangesAsync();
+            await EnsureTravelDurationsLoadedAsync(cityId);
         }
 
         // Tüm mekanları veritabanından getirir
@@ -141,5 +144,45 @@ namespace Rotalia.Services
         Place = place
     };
 }
+        private async Task EnsureTravelDurationsLoadedAsync(int cityId)//tüm süreleri veritabanına kaydeder
+        {
+            List<Place> cityPlaces = await _dbContext.Places
+                .AsNoTracking()
+                .Where(p => p.CityID == cityId)
+                .OrderBy(p => p.PlaceID)
+                .ToListAsync();
+
+            if (cityPlaces.Count < 2)
+            {
+                return;
+            }
+
+            int[,] matrix = await _openRouteService.GetDurationMatrixAsync(cityPlaces);
+
+            List<TravelDuration> rows = new();
+            int count = cityPlaces.Count;
+
+            for (int i = 0; i < count; i++)
+            {
+                for (int j = 0; j < count; j++)
+                {
+                    if (i == j)
+                    {
+                        continue;
+                    }
+
+                    rows.Add(new TravelDuration
+                    {
+                        CityId = cityId,
+                        FromPlaceId = cityPlaces[i].PlaceID,
+                        ToPlaceId = cityPlaces[j].PlaceID,
+                        TravelTime = matrix[i, j]
+                    });
+                }
+            }
+
+            _dbContext.TravelDurations.AddRange(rows);
+            await _dbContext.SaveChangesAsync();
+        }
     }
 }

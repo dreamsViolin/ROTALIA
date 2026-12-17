@@ -101,6 +101,32 @@ namespace Rotalia.Migrations
                     b.UseTphMappingStrategy();
                 });
 
+            modelBuilder.Entity("Rotalia.Models.TravelDuration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CityId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FromPlaceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ToPlaceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TravelTime")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CityId", "FromPlaceId", "ToPlaceId")
+                        .IsUnique();
+
+                    b.ToTable("TravelDurations");
+                });
+
             modelBuilder.Entity("Rotalia.Models.Cultural", b =>
                 {
                     b.HasBaseType("Rotalia.Models.Place");
