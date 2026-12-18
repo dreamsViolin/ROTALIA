@@ -22,6 +22,10 @@ builder.Services.AddScoped<TripPlanningState>();
 builder.Services.AddScoped<PlaceService>();
 builder.Services.AddHttpClient<GooglePlacesService>();
 
+builder.Services.AddHttpClient<
+    ITravelAssistantService,
+    GeminiTravelAssistantService>();
+
 var app = builder.Build();
 
 // Uygulama başlarken 4 temel şehir veritabanında yoksa ekle
