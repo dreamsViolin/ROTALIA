@@ -122,28 +122,28 @@ namespace Rotalia.Services
 
         private static GooglePlaceResult MapToResult(Place place)//place nesnesini Googleplaece nesnesine dönüştürür
         {
-    string category = string.Empty;
+            string category = string.Empty;
 
-    if (place is Historical)
-    {
-        category = "Historical";
-    }
-    else if (place is Cultural)
-    {
-        category = "Cultural";
-    }
-    else if (place is Natural)
-    {
-        category = "Natural";
-    }
+            if (place is Historical)
+            {
+                category = "Historical";
+            }
+            else if (place is Cultural)
+            {
+            category = "Cultural";
+            }
+            else if (place is Natural)
+            {
+                category = "Natural";
+            }
 
-    return new GooglePlaceResult
-    {
-        GooglePlaceId = place.GooglePlaceId ?? string.Empty,
-        Category = category,
-        Place = place
-    };
-}
+            return new GooglePlaceResult
+            {
+            GooglePlaceId = place.GooglePlaceId ?? string.Empty,
+            Category = category,
+            Place = place
+        };
+    }
         private async Task EnsureTravelDurationsLoadedAsync(int cityId)//tüm süreleri veritabanına kaydeder
         {
             List<Place> cityPlaces = await _dbContext.Places

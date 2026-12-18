@@ -119,7 +119,7 @@ namespace Rotalia.Services
             return parsed?.Places ?? new List<GooglePlaceDto>();
         }
 
-        private static GooglePlaceResult MapToResult(GooglePlaceDto dto, City city, string category)
+        private GooglePlaceResult MapToResult(GooglePlaceDto dto, City city, string category)
         {
             List<string> photoRefs = dto.Photos
                 .Where(p => !string.IsNullOrWhiteSpace(p.Name))
@@ -138,7 +138,12 @@ namespace Rotalia.Services
             place.PName = dto.DisplayName!.Text;
             place.Address = dto.FormattedAddress ?? string.Empty;
             place.Description = dto.EditorialSummary?.Text ?? string.Empty;
-            place.ImageURL = string.Empty;
+
+            string? firstPhotoName = photoRefs.FirstOrDefault();
+            place.ImageURL = string.IsNullOrWhiteSpace(firstPhotoName)
+                ? string.Empty
+                : $"https://places.googleapis.com/v1/{firstPhotoName}/media?maxWidthPx=800&key={GetApiKey()}";
+
             place.WorkingHours = workingHours;
             place.Rating = dto.Rating;
             place.PCenterLat = dto.Location!.Latitude;
