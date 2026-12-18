@@ -7,6 +7,7 @@
 @using System.Globalization
 @using Rotalia.Components.Shared
 
+@inject Rotalia.Services.RouteCalculator RouteCalculator
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject TripPlanningState TripState
 @inject PlaceService PlaceService
@@ -410,6 +411,18 @@
                         @actionMessage
                     </div>
                 }
+                @if (orderedRoute.Count > 0)//ai -f
+                {
+                    <div class="action-message action-success">
+                        <strong>Önerilen Rota Sırası:</strong>
+                        <ol style="margin: 6px 0 0 18px; padding: 0;">
+                            @foreach (Place stop in orderedRoute)
+                            {
+                                <li>@stop.PName</li>
+                            }
+                        </ol>
+                    </div>
+                }
 
                 <button type="button"
                         class="complete-trip-btn"
@@ -482,6 +495,8 @@
 
 @code {
 
+
+	private List<Place> orderedRoute = new();//rota hesaplandıktan sonra sıralı rotayı tutacak
     private List<City> availableCities = new();
     private List<GooglePlaceResult> filteredPlaces = new();
 
@@ -716,16 +731,15 @@
         actionMessage = null;
     }
 
-    private void CompleteTrip()
+    private async Task CompleteTrip()//düzenleme ai a ait rota sıralama -f
     {
         actionError = null;
         actionMessage = null;
+        orderedRoute.Clear();
 
         if (TripState.SelectedPlaces.Count == 0)
         {
-            actionError =
-                "Devam etmek için en az bir mekan seçmelisin.";
-
+            actionError = "Devam etmek için en az bir mekan seçmelisin.";
             return;
         }
 
@@ -751,20 +765,40 @@
 
         if (startTime >= endTime)
         {
-            actionError =
-                "Bitiş saati başlangıç saatinden sonra olmalıdır.";
-
+            actionError = "Bitiş saati başlangıç saatinden sonra olmalıdır.";
             return;
         }
 
-        // Saatleri diğer sayfaların da kullanabilmesi için sakla.
         TripState.StartTime = startTime;
         TripState.EndTime = endTime;
 
+        if (!TripState.Request.CityId.HasValue)
+        {
+            actionError = "Şehir seçilmediği için rota hesaplanamıyor.";
+            return;
+        }
+
+        int cityId = TripState.Request.CityId.Value;
+
+        List<Place> selectedPlaces = TripState.SelectedPlaces
+            .Select(p => p.Place)
+            .ToList();
+
+        City? selectedCity = availableCities.FirstOrDefault(c => c.CityID == cityId);
+        double startLat = selectedCity?.CenterLat ?? selectedPlaces[0].PCenterLat;
+        double startLng = selectedCity?.CenterLng ?? selectedPlaces[0].PCenterLng;
+
+        orderedRoute = await RouteCalculator.CalculateRouteAsync(
+            cityId,
+            startLat,
+            startLng,
+            selectedPlaces);
+
         actionMessage =
-            "Mekan seçimlerin ve saat aralığın kaydedildi. " +
-            "Rota algoritması entegrasyonu tamamlandığında sonuç ekranına geçeceğiz.";
+            $"Rota hesaplandı! {orderedRoute.Count} durak en kısa süreye göre sıralandı.";
     }
+
+
 
     private void GoToHome()
     {

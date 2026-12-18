@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Connections.Features;
 
 
-/*kullanımda değil
+/*route calculatorda starting pointden sonraki ilk durağı belirlemek için kullanıldı
  * amacı iki gps noktası arasındaki mesafeyi kuş uçuşu hesaplamak
  * normalde filtreleme işleminde şehir merkezinden uzaklık ile eleme yapmak için kullanılaacak
  * hesaplama metre cinsinden yapıldı
