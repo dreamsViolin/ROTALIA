@@ -12,6 +12,7 @@
 @inject TripPlanningState TripState
 @inject PlaceService PlaceService
 @inject GooglePlacesService GooglePlacesService
+@inject StartingLocationService StartingLocationService
 @inject NavigationManager Navigation
 @inject ILogger<PlaceSelection> Logger
 
@@ -89,8 +90,11 @@
                    placeholder="Örn. @TripState.Request.CityName şehir merkezi veya oteliniz"
                    maxlength="200"
                    @bind="TripState.Request.StartingLocation" />
-            <button type="button" class="inline-link" @onclick="SaveNewStartingLocation">
-                Kaydet
+            <button type="button"
+                    class="inline-link"
+                    disabled="@isSavingStartingLocation"
+                    @onclick="SaveNewStartingLocationAsync">
+                @(isSavingStartingLocation ? "Doğrulanıyor..." : "Kaydet")
             </button>
         </div>
     }
@@ -558,6 +562,7 @@
 
     private int? pendingCityId;
     private bool needsStartingLocation;
+    private bool isSavingStartingLocation;
 
     private string? previewPlaceId;
     private List<GoogleAuthorAttribution> previewPhotoAttributions = new();
@@ -731,13 +736,17 @@
             TripState.Request.CityId = newCityId.Value;
             TripState.Request.CityName = selectedCity?.CName;
 
-            // Farklı bir şehre geçildiyse önceki şehrin başlangıç konumunu temizle ve yeniden iste
+            // Farklı bir şehre geçildiyse önceki şehrin başlangıç konumunu ve koordinatlarını temizle
             if (previousTripCityId.HasValue && previousTripCityId.Value != newCityId.Value)
             {
                 TripState.Request.StartingLocation = string.Empty;
+                TripState.StartingLat = null;
+                TripState.StartingLng = null;
                 needsStartingLocation = true;
             }
-            else if (string.IsNullOrWhiteSpace(TripState.Request.StartingLocation))
+            else if (string.IsNullOrWhiteSpace(TripState.Request.StartingLocation) ||
+                     !TripState.StartingLat.HasValue ||
+                     !TripState.StartingLng.HasValue)
             {
                 needsStartingLocation = true;
             }
@@ -773,7 +782,7 @@
         }
     }
 
-    private void SaveNewStartingLocation()
+    private async Task SaveNewStartingLocationAsync()
     {
         if (string.IsNullOrWhiteSpace(TripState.Request.StartingLocation))
         {
@@ -781,9 +790,45 @@
             return;
         }
 
-        TripState.Request.StartingLocation = TripState.Request.StartingLocation.Trim();
-        needsStartingLocation = false;
+        string trimmedAddress = TripState.Request.StartingLocation.Trim();
+        TripState.Request.StartingLocation = trimmedAddress;
+
+        isSavingStartingLocation = true;
         actionError = null;
+        StateHasChanged();
+
+        try
+        {
+            string queryAddress = string.IsNullOrWhiteSpace(TripState.Request.CityName)
+                ? trimmedAddress
+                : $"{trimmedAddress}, {TripState.Request.CityName}";
+
+            var coords = await StartingLocationService.GetCoordinatesAsync(queryAddress);
+            if (coords is null)
+            {
+                TripState.StartingLat = null;
+                TripState.StartingLng = null;
+                needsStartingLocation = true;
+                actionError = "Başlangıç konumu doğrulanamadı. Lütfen daha açık bir adres girip tekrar deneyin.";
+                return;
+            }
+
+            TripState.StartingLat = coords.Value.Lat;
+            TripState.StartingLng = coords.Value.Lng;
+            needsStartingLocation = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Başlangıç konumu koordinatları alınırken hata oluştu.");
+            TripState.StartingLat = null;
+            TripState.StartingLng = null;
+            needsStartingLocation = true;
+            actionError = "Başlangıç konumu doğrulanamadı. Lütfen tekrar deneyin.";
+        }
+        finally
+        {
+            isSavingStartingLocation = false;
+        }
     }
 
     private async Task OnCategoryChanged(ChangeEventArgs e)
@@ -1024,10 +1069,12 @@
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(TripState.Request.StartingLocation))
+        if (string.IsNullOrWhiteSpace(TripState.Request.StartingLocation) ||
+            !TripState.StartingLat.HasValue ||
+            !TripState.StartingLng.HasValue)
         {
             needsStartingLocation = true;
-            actionError = "Rota hesaplamadan önce seçili şehir için bir başlangıç konumu girin.";
+            actionError = "Başlangıç konumu doğrulanmadan rota oluşturulamaz. Lütfen başlangıç konumunu girip kaydedin.";
             return;
         }
 
@@ -1035,9 +1082,8 @@
             .Select(p => p.Place)
             .ToList();
 
-        City? selectedCity = availableCities.FirstOrDefault(c => c.CityID == cityId);
-        double startLat = TripState.StartingLat ?? selectedCity?.CenterLat ?? selectedPlaces[0].PCenterLat;
-        double startLng = TripState.StartingLng ?? selectedCity?.CenterLng ?? selectedPlaces[0].PCenterLng;
+        double startLat = TripState.StartingLat.Value;
+        double startLng = TripState.StartingLng.Value;
         orderedRoute = await RouteCalculator.CalculateRouteAsync(
             cityId,
             startLat,
