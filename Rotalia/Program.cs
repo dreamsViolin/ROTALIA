@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Rotalia.Components;
 using Rotalia.Data;
@@ -30,6 +31,26 @@ builder.Services.AddHttpClient<
     ITravelAssistantService,
     GeminiTravelAssistantService>();
 
+// Yalnızca fotoğraf proxy endpoint'i için IP bazlı dakikada 20 istek sınırı
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("place-photo-limit", httpContext =>
+    {
+        string clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: clientIp,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
+});
+
 var app = builder.Build();
 
 // Uygulama başlarken 4 temel şehir veritabanında yoksa ekle
@@ -51,6 +72,7 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseHttpsRedirection();
 
 app.UseAntiforgery();
+app.UseRateLimiter();
 
 app.MapStaticAssets();
 
@@ -100,7 +122,7 @@ app.MapGet("/api/place-photo/{googlePlaceId}", async (
     }
 
     return Results.NotFound();
-});
+}).RequireRateLimiting("place-photo-limit");
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

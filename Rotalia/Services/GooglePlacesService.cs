@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Rotalia.Models;
@@ -13,11 +12,6 @@ namespace Rotalia.Services
             "places.id,places.displayName,places.formattedAddress,places.primaryType,places.types," +
             "places.location,places.rating,places.regularOpeningHours,places.editorialSummary," +
             "places.photos,places.websiteUri,places.parkingOptions";
-
-        // Aynı oturumda detay ve görsel isteğinin iki kez Place Details çağırmasını önleyen kısa süreli bellek önbelleği
-        private static readonly ConcurrentDictionary<string, (GooglePhotoDto? Photo, DateTime FetchedAtUtc)> SessionPhotoCache =
-            new(StringComparer.OrdinalIgnoreCase);
-        private static readonly TimeSpan SessionPhotoCacheDuration = TimeSpan.FromMinutes(5);
 
         private static readonly HashSet<string> SupportedCities = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -377,15 +371,9 @@ namespace Rotalia.Services
             };
         }
 
-        // Google Places Details (yalnızca photos alanı) üzerinden güncel fotoğraf referansını ve atıfını alır
+        // Google Places Details (yalnızca photos alanı) üzerinden güncel fotoğraf referansını ve atıfını önbelleklemeden alır
         private async Task<GooglePhotoDto?> GetFirstPhotoMetadataAsync(string googlePlaceId)
         {
-            if (SessionPhotoCache.TryGetValue(googlePlaceId, out var cached) &&
-                DateTime.UtcNow - cached.FetchedAtUtc < SessionPhotoCacheDuration)
-            {
-                return cached.Photo;
-            }
-
             string detailsUrl = $"{PlaceDetailsBaseUrl}{Uri.EscapeDataString(googlePlaceId)}";
             using var request = new HttpRequestMessage(HttpMethod.Get, detailsUrl);
             request.Headers.Add("X-Goog-Api-Key", GetApiKey());
@@ -399,11 +387,7 @@ namespace Rotalia.Services
 
             string json = await response.Content.ReadAsStringAsync();
             GooglePlaceDto? placeDto = JsonSerializer.Deserialize<GooglePlaceDto>(json);
-            GooglePhotoDto? firstPhoto = placeDto?.Photos
-                .FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.Name));
-
-            SessionPhotoCache[googlePlaceId] = (firstPhoto, DateTime.UtcNow);
-            return firstPhoto;
+            return placeDto?.Photos.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.Name));
         }
 
         private string GetApiKey()
