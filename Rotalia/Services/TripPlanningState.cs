@@ -3,7 +3,12 @@
 namespace Rotalia.Services;
 
 public class TripPlanningState
+
 {
+
+    public double? StartingLat { get; set; }
+    public double? StartingLng { get; set; }
+
     public TripPlanningRequest Request { get; } = new();
 
     public List<GooglePlaceResult> SelectedPlaces { get; } = new();
