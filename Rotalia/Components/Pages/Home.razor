@@ -5,6 +5,7 @@
 @using Rotalia.Models
 @using Rotalia.Services
 
+@inject StartingLocationService StartingLocationService
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject TripPlanningState TripState
 @inject NavigationManager Navigation
@@ -190,7 +191,7 @@
         }
     }
 
-    private void SaveTripInformation()
+    private async Task SaveTripInformation()
     {
         successMessage = null;
         dateErrorMessage = null;
@@ -199,7 +200,7 @@
             TripState.Request.TripDate.Value.Date < DateTime.Today)
         {
             dateErrorMessage =
-                "Gezi tarihi bugün veya daha sonraki bir tarih olmalıdır.";
+                "Gezi tarihi aynı gün veya ileri bir tarih olmalıdır.";
 
             return;
         }
@@ -213,6 +214,13 @@
         }
 
         TripState.Request.CityName = selectedCity.CName;
+
+        
+        var coords = await StartingLocationService.GetCoordinatesAsync(
+            TripState.Request.StartingLocation ?? string.Empty);
+
+        TripState.StartingLat = coords?.Lat;
+        TripState.StartingLng = coords?.Lng;
 
         Navigation.NavigateTo("/mekan-secimi");
     }

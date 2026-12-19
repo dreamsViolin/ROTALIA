@@ -1036,9 +1036,8 @@
             .ToList();
 
         City? selectedCity = availableCities.FirstOrDefault(c => c.CityID == cityId);
-        double startLat = selectedCity?.CenterLat ?? selectedPlaces[0].PCenterLat;
-        double startLng = selectedCity?.CenterLng ?? selectedPlaces[0].PCenterLng;
-
+        double startLat = TripState.StartingLat ?? selectedCity?.CenterLat ?? selectedPlaces[0].PCenterLat;
+        double startLng = TripState.StartingLng ?? selectedCity?.CenterLng ?? selectedPlaces[0].PCenterLng;
         orderedRoute = await RouteCalculator.CalculateRouteAsync(
             cityId,
             startLat,
