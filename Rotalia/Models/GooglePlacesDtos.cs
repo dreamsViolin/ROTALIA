@@ -87,6 +87,24 @@ namespace Rotalia.Models
     {
         [JsonPropertyName("name")]
         public string Name { get; set; } = string.Empty;
+
+        [JsonPropertyName("authorAttributions")]
+        public List<GoogleAuthorAttribution> AuthorAttributions { get; set; } = new();
+    }
+
+    public class GoogleAuthorAttribution
+    {
+        [JsonPropertyName("displayName")]
+        public string DisplayName { get; set; } = string.Empty;
+
+        [JsonPropertyName("uri")]
+        public string Uri { get; set; } = string.Empty;
+    }
+
+    public class GooglePlacePhotoResponse
+    {
+        public byte[] Bytes { get; set; } = Array.Empty<byte>();
+        public string ContentType { get; set; } = "image/jpeg";
     }
 
     public class GoogleParkingOptions

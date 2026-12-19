@@ -11,6 +11,7 @@
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject TripPlanningState TripState
 @inject PlaceService PlaceService
+@inject GooglePlacesService GooglePlacesService
 @inject NavigationManager Navigation
 @inject ILogger<PlaceSelection> Logger
 
@@ -61,6 +62,39 @@
         </div>
     }
 
+    @if (pendingCityId.HasValue)
+    {
+        <div class="panel-notice" role="alert">
+            <span>
+                Seçili @TripState.SelectedPlaces.Count mekanınız var. Şehri değiştirirseniz önceki şehre ait seçili mekanlar ve başlangıç konumu temizlenecek. Devam etmek istiyor musunuz?
+            </span>
+            <button type="button" class="inline-link" @onclick="ConfirmCityChangeAsync">
+                Evet, Değiştir
+            </button>
+            <button type="button" class="inline-link" @onclick="CancelCityChange">
+                Vazgeç
+            </button>
+        </div>
+    }
+
+    @if (needsStartingLocation && TripState.Request.CityId.HasValue)
+    {
+        <div class="panel-notice" role="status">
+            <span>
+                <strong>@TripState.Request.CityName</strong> için yeni bir başlangıç konumu girin:
+            </span>
+            <input type="text"
+                   class="filter-select"
+                   style="max-width: 280px; margin: 0 8px;"
+                   placeholder="Örn. @TripState.Request.CityName şehir merkezi veya oteliniz"
+                   maxlength="200"
+                   @bind="TripState.Request.StartingLocation" />
+            <button type="button" class="inline-link" @onclick="SaveNewStartingLocation">
+                Kaydet
+            </button>
+        </div>
+    }
+
     <!-- THREE COLUMN WORKSPACE -->
 
     <div class="workspace-grid">
@@ -80,19 +114,34 @@
 
                     <div class="detail-photo">
 
-                        @if (!string.IsNullOrWhiteSpace(previewPlace.Place.ImageURL))
-                        {
-                            <img src="@previewPlace.Place.ImageURL"
-                                 alt="@previewPlace.Place.PName" />
-                        }
-                        else
-                        {
-                            <div class="detail-photo-empty">
-                                <span>Fotoğraf bulunmuyor</span>
-                            </div>
-                        }
+                        <img src="@GetSafePhotoUrl(previewPlace)"
+                             alt="@previewPlace.Place.PName" />
 
                     </div>
+
+                    @if (previewPhotoAttributions.Count > 0)
+                    {
+                        <div class="photo-attribution">
+                            Fotoğraf:
+                            @for (int i = 0; i < previewPhotoAttributions.Count; i++)
+                            {
+                                GoogleAuthorAttribution attr = previewPhotoAttributions[i];
+                                if (i > 0)
+                                {
+                                    <span>, </span>
+                                }
+
+                                if (!string.IsNullOrWhiteSpace(attr.Uri))
+                                {
+                                    <a href="@attr.Uri" target="_blank" rel="noopener noreferrer">@attr.DisplayName</a>
+                                }
+                                else
+                                {
+                                    <span>@attr.DisplayName</span>
+                                }
+                            }
+                        </div>
+                    }
 
                     <div class="detail-content">
 
@@ -193,6 +242,7 @@
 
                     <select class="filter-select"
                             aria-label="Şehir filtresi"
+                            disabled="@isLoading"
                             value="@selectedCityIdText"
                             @onchange="OnCityChanged">
 
@@ -506,7 +556,11 @@
     private string selectedCategory = string.Empty;
     private string selectedMinRatingText = string.Empty;
 
+    private int? pendingCityId;
+    private bool needsStartingLocation;
+
     private string? previewPlaceId;
+    private List<GoogleAuthorAttribution> previewPhotoAttributions = new();
 
     private string startTimeText = "09:00";
     private string endTimeText = "18:00";
@@ -539,20 +593,20 @@
                 .OrderBy(c => c.CName)
                 .ToListAsync();
 
-            foreach (City city in availableCities)
-            {
-                await PlaceService.EnsureCityLoadedAsync(city.CityID);
-            }
-
             if (TripState.Request.CityId.HasValue)
             {
                 filter.CityID = TripState.Request.CityId.Value;
 
                 selectedCityIdText =
                     TripState.Request.CityId.Value.ToString();
-            }
 
-            await ApplyFiltersAsync();
+                await PlaceService.EnsureCityLoadedAsync(TripState.Request.CityId.Value);
+                await ApplyFiltersAsync();
+            }
+            else
+            {
+                filteredPlaces = new List<GooglePlaceResult>();
+            }
         }
         catch (Exception ex)
         {
@@ -618,14 +672,118 @@
 
     private async Task OnCityChanged(ChangeEventArgs e)
     {
-        selectedCityIdText = e.Value?.ToString() ?? string.Empty;
+        if (isLoading)
+        {
+            return;
+        }
 
-        filter.CityID =
-            int.TryParse(selectedCityIdText, out int cityId)
-                ? cityId
-                : null;
+        string rawValue = e.Value?.ToString() ?? string.Empty;
+        int? newCityId = int.TryParse(rawValue, out int parsedId) ? parsedId : null;
 
-        await ApplyFiltersAsync();
+        if (newCityId == filter.CityID)
+        {
+            return;
+        }
+
+        // Seçili mekanlar varsa ve farklı bir şehre geçiliyorsa önce kullanıcıdan onay iste
+        if (TripState.SelectedPlaces.Count > 0 &&
+            newCityId.HasValue &&
+            TripState.Request.CityId != newCityId)
+        {
+            pendingCityId = newCityId;
+            selectedCityIdText = filter.CityID?.ToString() ?? string.Empty;
+            return;
+        }
+
+        pendingCityId = null;
+        await ApplyCityChangeAsync(newCityId, clearSelectedPlaces: false);
+    }
+
+    private async Task ConfirmCityChangeAsync()
+    {
+        int? targetCityId = pendingCityId;
+        pendingCityId = null;
+        await ApplyCityChangeAsync(targetCityId, clearSelectedPlaces: true);
+    }
+
+    private void CancelCityChange()
+    {
+        pendingCityId = null;
+        selectedCityIdText = filter.CityID?.ToString() ?? string.Empty;
+    }
+
+    private async Task ApplyCityChangeAsync(int? newCityId, bool clearSelectedPlaces)
+    {
+        int? previousTripCityId = TripState.Request.CityId;
+
+        if (clearSelectedPlaces)
+        {
+            TripState.SelectedPlaces.Clear();
+            orderedRoute.Clear();
+        }
+
+        filter.CityID = newCityId;
+        selectedCityIdText = newCityId?.ToString() ?? string.Empty;
+
+        if (newCityId.HasValue)
+        {
+            City? selectedCity = availableCities.FirstOrDefault(c => c.CityID == newCityId.Value);
+            TripState.Request.CityId = newCityId.Value;
+            TripState.Request.CityName = selectedCity?.CName;
+
+            // Farklı bir şehre geçildiyse önceki şehrin başlangıç konumunu temizle ve yeniden iste
+            if (previousTripCityId.HasValue && previousTripCityId.Value != newCityId.Value)
+            {
+                TripState.Request.StartingLocation = string.Empty;
+                needsStartingLocation = true;
+            }
+            else if (string.IsNullOrWhiteSpace(TripState.Request.StartingLocation))
+            {
+                needsStartingLocation = true;
+            }
+        }
+
+        errorMessage = null;
+        actionError = null;
+        actionMessage = null;
+        isLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            if (filter.CityID.HasValue)
+            {
+                await PlaceService.EnsureCityLoadedAsync(filter.CityID.Value);
+            }
+
+            await ApplyFiltersAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Seçilen şehrin mekanları yüklenirken hata oluştu.");
+
+            errorMessage =
+                "Seçilen şehrin mekanları yüklenemedi. Lütfen tekrar deneyin.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void SaveNewStartingLocation()
+    {
+        if (string.IsNullOrWhiteSpace(TripState.Request.StartingLocation))
+        {
+            actionError = "Lütfen yeni şehir için geçerli bir başlangıç konumu girin.";
+            return;
+        }
+
+        TripState.Request.StartingLocation = TripState.Request.StartingLocation.Trim();
+        needsStartingLocation = false;
+        actionError = null;
     }
 
     private async Task OnCategoryChanged(ChangeEventArgs e)
@@ -656,13 +814,23 @@
 
     private async Task ClearFilters()
     {
-        selectedCityIdText = string.Empty;
         selectedCategory = string.Empty;
         selectedMinRatingText = string.Empty;
 
-        filter.CityID = null;
         filter.Category = null;
         filter.MinRating = null;
+
+        // Seçili mekan yoksa şehir filtresi de temizlenebilir; varsa seçili şehir korunur
+        if (TripState.SelectedPlaces.Count == 0 && !TripState.Request.CityId.HasValue)
+        {
+            selectedCityIdText = string.Empty;
+            filter.CityID = null;
+        }
+        else if (TripState.Request.CityId.HasValue)
+        {
+            filter.CityID = TripState.Request.CityId.Value;
+            selectedCityIdText = TripState.Request.CityId.Value.ToString();
+        }
 
         await ApplyFiltersAsync();
     }
@@ -676,13 +844,51 @@
         {
             previewPlaceId =
                 filteredPlaces.FirstOrDefault()?.GooglePlaceId;
+
+            await LoadPreviewPhotoAttributionsAsync();
         }
     }
 
-    // Mekan adına tıklanınca yalnızca detay panelini değiştirir.
-    private void ShowPlaceDetails(string googlePlaceId)
+    // Mekan adına tıklanınca yalnızca detay panelini ve o mekanın fotoğraf atfını günceller.
+    private async Task ShowPlaceDetails(string googlePlaceId)
     {
+        if (previewPlaceId == googlePlaceId)
+        {
+            return;
+        }
+
         previewPlaceId = googlePlaceId;
+        await LoadPreviewPhotoAttributionsAsync();
+    }
+
+    private async Task LoadPreviewPhotoAttributionsAsync()
+    {
+        previewPhotoAttributions = new List<GoogleAuthorAttribution>();
+
+        if (string.IsNullOrWhiteSpace(previewPlaceId))
+        {
+            return;
+        }
+
+        try
+        {
+            previewPhotoAttributions =
+                await GooglePlacesService.GetPhotoAttributionsAsync(previewPlaceId);
+        }
+        catch (Exception)
+        {
+            previewPhotoAttributions = new List<GoogleAuthorAttribution>();
+        }
+    }
+
+    private static string GetSafePhotoUrl(GooglePlaceResult item)
+    {
+        if (string.IsNullOrWhiteSpace(item.GooglePlaceId))
+        {
+            return "/images/default-place.jpg";
+        }
+
+        return $"/api/place-photo/{Uri.EscapeDataString(item.GooglePlaceId)}";
     }
 
     private bool IsSelected(string googlePlaceId)
@@ -696,6 +902,37 @@
 
     private void AddPlace(GooglePlaceResult item)
     {
+        // Farklı şehirlerden mekanların aynı rotaya eklenmesini engelle
+        if (TripState.SelectedPlaces.Count > 0 &&
+            TripState.SelectedPlaces.Any(p => p.Place.CityID != item.Place.CityID))
+        {
+            actionError = "Aynı rotaya yalnızca tek bir şehirden mekan ekleyebilirsiniz. Farklı şehir için önce seçimleri temizleyin veya şehri değiştirin.";
+            actionMessage = null;
+            return;
+        }
+
+        if (TripState.Request.CityId.HasValue &&
+            TripState.Request.CityId.Value != item.Place.CityID)
+        {
+            actionError = "Bu mekan seçili gezi şehrinize ait değil. Önce şehir filtresini güncelleyin.";
+            actionMessage = null;
+            return;
+        }
+
+        if (!TripState.Request.CityId.HasValue)
+        {
+            City? itemCity = availableCities.FirstOrDefault(c => c.CityID == item.Place.CityID);
+            TripState.Request.CityId = item.Place.CityID;
+            TripState.Request.CityName = itemCity?.CName;
+            filter.CityID = item.Place.CityID;
+            selectedCityIdText = item.Place.CityID.ToString();
+
+            if (string.IsNullOrWhiteSpace(TripState.Request.StartingLocation))
+            {
+                needsStartingLocation = true;
+            }
+        }
+
         if (!IsSelected(item.GooglePlaceId))
         {
             TripState.SelectedPlaces.Add(item);
@@ -779,6 +1016,20 @@
         }
 
         int cityId = TripState.Request.CityId.Value;
+
+        // Rota hesaplanmadan önce tüm seçili mekanların aynı şehre ait olduğunu doğrula
+        if (TripState.SelectedPlaces.Any(p => p.Place.CityID != cityId))
+        {
+            actionError = "Seçilen mekanların tamamı aynı şehre ait olmalıdır.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(TripState.Request.StartingLocation))
+        {
+            needsStartingLocation = true;
+            actionError = "Rota hesaplamadan önce seçili şehir için bir başlangıç konumu girin.";
+            return;
+        }
 
         List<Place> selectedPlaces = TripState.SelectedPlaces
             .Select(p => p.Place)

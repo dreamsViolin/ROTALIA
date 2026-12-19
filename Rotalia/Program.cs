@@ -52,6 +52,55 @@ app.UseHttpsRedirection();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+
+// Fotoğrafları API anahtarını tarayıcıya, veritabanına veya loglara sızdırmadan sunucu üzerinden sunar
+app.MapGet("/api/place-photo/{googlePlaceId}", async (
+    string googlePlaceId,
+    IDbContextFactory<AppDbContext> dbFactory,
+    GooglePlacesService googlePlacesService,
+    IWebHostEnvironment env) =>
+{
+    // Geçersiz format kontrolü (kötüye kullanımı engeller)
+    if (string.IsNullOrWhiteSpace(googlePlaceId) ||
+        googlePlaceId.Length > 128 ||
+        !System.Text.RegularExpressions.Regex.IsMatch(googlePlaceId, "^[A-Za-z0-9_-]+$"))
+    {
+        return Results.BadRequest();
+    }
+
+    // Yalnızca veritabanımızda kayıtlı mekânlar için fotoğraf isteğine izin ver
+    await using AppDbContext db = await dbFactory.CreateDbContextAsync();
+    bool placeExists = await db.Places
+        .AsNoTracking()
+        .AnyAsync(p => p.GooglePlaceId == googlePlaceId);
+
+    if (!placeExists)
+    {
+        return Results.NotFound();
+    }
+
+    try
+    {
+        GooglePlacePhotoResponse? photo = await googlePlacesService.GetPlacePhotoAsync(googlePlaceId);
+        if (photo != null && photo.Bytes.Length > 0)
+        {
+            return Results.File(photo.Bytes, photo.ContentType);
+        }
+    }
+    catch (Exception)
+    {
+        // Hata durumunda anahtar sızdırmadan varsayılan görsele düşülür
+    }
+
+    string defaultPhotoPath = Path.Combine(env.WebRootPath, "images", "default-place.jpg");
+    if (File.Exists(defaultPhotoPath))
+    {
+        return Results.File(defaultPhotoPath, "image/jpeg");
+    }
+
+    return Results.NotFound();
+});
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Rotalia.Data;
 using Rotalia.Models;
@@ -6,6 +7,9 @@ namespace Rotalia.Services
 {
     public class PlaceService
     {
+        // Aynı şehrin eşzamanlı olarak birden fazla kez yüklenmesini engelleyen şehir bazlı kilit
+        private static readonly ConcurrentDictionary<int, SemaphoreSlim> CityLocks = new();
+
         private readonly OpenRouteService _openRouteService;
         private readonly AppDbContext _dbContext;
         private readonly GooglePlacesService _googlePlacesService;
@@ -20,47 +24,59 @@ namespace Rotalia.Services
 
         public async Task EnsureCityLoadedAsync(int cityId)// Şehir daha önce yüklenmediyse API'den çeker ve veritabanına kaydeder
         {
-            City? city = await _dbContext.Cities.FindAsync(cityId);
+            SemaphoreSlim cityLock = CityLocks.GetOrAdd(cityId, _ => new SemaphoreSlim(1, 1));
+            await cityLock.WaitAsync();
 
-            
-            if (city == null || city.PlacesLoaded != null)//şehir zaten yüklenmişşse çıkar
+            try
             {
-                return;
-            }
-
-            
-            List<GooglePlaceResult> fetchedResults = await _googlePlacesService.GetPlacesByCityAsync(city);//apiden mekanları çeker
-
-            // Veritabanında zaten var olan Google ID'lerini düz bir liste olarak alıyor
-            List<string?> existingIds = await _dbContext.Places
-                .Select(p => p.GooglePlaceId)
-                .ToListAsync();
-
-            foreach (GooglePlaceResult item in fetchedResults)
-            {
-                if (string.IsNullOrWhiteSpace(item.GooglePlaceId))
+                City? city = await _dbContext.Cities.FindAsync(cityId);
+                if (city != null)
                 {
-                    continue;
+                    await _dbContext.Entry(city).ReloadAsync();
                 }
 
-                // Bu mekan zaten veritabanında varsa tekrar ekleme existing
-                if (existingIds.Contains(item.GooglePlaceId))
+                if (city == null || city.PlacesLoaded != null)//şehir zaten yüklenmişse çıkar
                 {
-                    continue;
+                    return;
                 }
 
-                Place place = item.Place;
-                place.GooglePlaceId = item.GooglePlaceId;
-                place.CityID = city.CityID;
+                List<GooglePlaceResult> fetchedResults = await _googlePlacesService.GetPlacesByCityAsync(city);//apiden mekanları çeker
 
-                _dbContext.Places.Add(place);
-                existingIds.Add(item.GooglePlaceId);
+                // Veritabanında zaten var olan Google ID'lerini düz bir liste olarak alıyor
+                List<string?> existingIds = await _dbContext.Places
+                    .Select(p => p.GooglePlaceId)
+                    .ToListAsync();
+
+                foreach (GooglePlaceResult item in fetchedResults)
+                {
+                    if (string.IsNullOrWhiteSpace(item.GooglePlaceId))
+                    {
+                        continue;
+                    }
+
+                    // Bu mekan zaten veritabanında varsa tekrar ekleme existing
+                    if (existingIds.Contains(item.GooglePlaceId))
+                    {
+                        continue;
+                    }
+
+                    Place place = item.Place;
+                    place.GooglePlaceId = item.GooglePlaceId;
+                    place.CityID = city.CityID;
+
+                    _dbContext.Places.Add(place);
+                    existingIds.Add(item.GooglePlaceId);
+                }
+
+                // İşlem bitti, şehri "yüklendi" olarak işaretle ve kaydet
+                city.PlacesLoaded = DateTime.UtcNow;
+                await _dbContext.SaveChangesAsync();
+                await EnsureTravelDurationsLoadedAsync(cityId);
             }
-
-            // İşlem bitti, şehri "yüklendi" olarak işaretle ve kaydet
-            city.PlacesLoaded = DateTime.UtcNow;
-            await _dbContext.SaveChangesAsync();
-            await EnsureTravelDurationsLoadedAsync(cityId);
+            finally
+            {
+                cityLock.Release();
+            }
         }
 
         // Tüm mekanları veritabanından getirir
