@@ -8,11 +8,12 @@ using Rotalia.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
+builder.Services.AddScoped<LinkMakerService>();//rota linki oluşturma
 builder.Services.AddHttpClient<StartingLocationService>();//başlangıç noktasının coğrafi konumu
 builder.Services.AddScoped<RouteCalculator>();// rota süresi hesaplama
 builder.Services.AddHttpClient<OpenRouteService>();//openrouteservice api bağlantısı
-
 builder.Services.Configure<ApiAyar>(builder.Configuration.GetSection("ApiKeys"));//api bağlantısı
+
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

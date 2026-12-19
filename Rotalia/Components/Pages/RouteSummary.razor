@@ -1,0 +1,242 @@
+﻿@page "/rota-ozeti"
+
+@using Rotalia.Models
+@using Rotalia.Services
+
+@inject TripPlanningState TripState
+@inject LinkMakerService LinkMaker
+@inject NavigationManager Navigation
+
+<PageTitle>Rota Özeti | ROTALIA</PageTitle>
+
+<div class="route-summary-page">
+
+    <header class="route-header">
+        <span class="page-kicker">ADIM 03 · ROTA ÖZETİ</span>
+        <h1>Oluşturulan Gezi Rotası</h1>
+        <p>Seçilen mekanlar en kısa seyahat süresine göre sıralandı.</p>
+    </header>
+
+    @if (TripState.OrderedRoute.Count == 0)
+    {
+        <div class="empty-route-card">
+            <p>Henüz oluşturulmuş bir rota bulunmuyor.</p>
+            <button type="button"
+                    class="map-action-btn"
+                    @onclick="GoToPlaceSelection">
+                Mekan Seçimine Dön
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="route-flow">
+            @for (int i = 0; i < TripState.OrderedRoute.Count; i++)
+            {
+                Place place = TripState.OrderedRoute[i];
+
+                <div class="route-card">
+                    <div class="route-photo-wrap">
+                        <span class="step-badge">@(i + 1)</span>
+
+                        @if (!string.IsNullOrWhiteSpace(place.ImageURL))
+                        {
+                            <img src="@place.ImageURL" alt="@place.PName" class="route-photo" />
+                        }
+                        else
+                        {
+                            <div class="route-photo-empty">Fotoğraf yok</div>
+                        }
+                    </div>
+
+                    <div class="route-card-body">
+                        <h3>@place.PName</h3>
+                    </div>
+                </div>
+
+                @if (i < TripState.OrderedRoute.Count - 1)
+                {
+                    <div class="route-arrow" aria-hidden="true">→</div>
+                }
+            }
+        </div>
+
+        <div class="route-actions-bar">
+            <a href="@GoogleMapsUrl"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="map-action-btn">
+                Rotayı Haritada Göster →
+            </a>
+
+            <button type="button"
+                    class="secondary-btn"
+                    @onclick="GoToPlaceSelection">
+                ← Mekan Seçimine Dön
+            </button>
+        </div>
+    }
+
+</div>
+
+<style>
+    .route-summary-page {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 32px 16px;
+    }
+
+    .route-header {
+        text-align: center;
+        margin-bottom: 36px;
+    }
+
+        .route-header h1 {
+            margin: 8px 0;
+            font-size: 2rem;
+            color: #13313a;
+        }
+
+        .route-header p {
+            color: #5b727a;
+            margin: 0;
+        }
+
+    .route-flow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        margin-bottom: 36px;
+    }
+
+    .route-card {
+        width: 240px;
+        background: #ffffff;
+        border: 1px solid #d9ecea;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 6px 18px rgba(19, 49, 58, 0.06);
+    }
+
+    .route-photo-wrap {
+        position: relative;
+        width: 100%;
+        height: 150px;
+        background: #eef6f5;
+    }
+
+    .route-photo {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .route-photo-empty {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #6b8188;
+        font-size: 0.9rem;
+    }
+
+    .step-badge {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: #0d9488;
+        color: #ffffff;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.9rem;
+    }
+
+    .route-card-body {
+        padding: 14px;
+        text-align: center;
+    }
+
+        .route-card-body h3 {
+            margin: 0;
+            font-size: 1rem;
+            color: #13313a;
+        }
+
+    .route-arrow {
+        font-size: 1.8rem;
+        font-weight: 700;
+        color: #0d9488;
+    }
+
+    .route-actions-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        padding: 18px 24px;
+        background: #f0fdfa;
+        border: 1px solid #cceee8;
+        border-radius: 16px;
+        width: fit-content;
+        margin: 0 auto;
+    }
+
+    .map-action-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px 22px;
+        background: #0d9488;
+        color: #ffffff;
+        text-decoration: none;
+        border: none;
+        border-radius: 10px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+        .map-action-btn:hover {
+            background: #0f766e;
+            color: #ffffff;
+        }
+
+    .secondary-btn {
+        padding: 12px 20px;
+        background: #ffffff;
+        color: #13313a;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .empty-route-card {
+        text-align: center;
+        padding: 40px;
+        background: #ffffff;
+        border-radius: 16px;
+        border: 1px solid #d9ecea;
+    }
+</style>
+
+@code {
+    private string GoogleMapsUrl =>
+        LinkMaker.BuildLink(
+            TripState.OrderedRoute,
+            TripState.StartingLat,
+            TripState.StartingLng);
+
+    private void GoToPlaceSelection()
+    {
+        Navigation.NavigateTo("/mekan-secimi");
+    }
+}
