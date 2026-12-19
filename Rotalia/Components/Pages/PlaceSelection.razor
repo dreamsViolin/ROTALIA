@@ -487,6 +487,16 @@
 
             <ChatPanel />
 
+            <button type="button"
+                    class="complete-trip-btn"
+                    style="margin-top: 12px; width: 100%;"
+                    disabled="@(orderedRoute.Count == 0)"
+                    @onclick="ConfirmRoute">
+                Rotayı Onayla
+                <span aria-hidden="true">→</span>
+            </button>
+
+
         </aside>
 
     </div>
@@ -802,6 +812,16 @@
     private void GoToHome()
     {
         Navigation.NavigateTo("/");
+    }
+    private void ConfirmRoute()
+    {
+        if (orderedRoute.Count == 0)
+        {
+            return;
+        }
+
+        TripState.OrderedRoute = orderedRoute;
+        Navigation.NavigateTo("/rota-ozeti");
     }
 
     private void OnStartTimeChanged(ChangeEventArgs e)

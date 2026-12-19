@@ -11,6 +11,8 @@ public class TripPlanningState
 
     public TripPlanningRequest Request { get; } = new();
 
+    public List<Place> OrderedRoute { get; set; } = new();
+
     public List<GooglePlaceResult> SelectedPlaces { get; } = new();
 
     // Kullanıcının gezi için belirlediği saat aralığı.
