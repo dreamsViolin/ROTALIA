@@ -485,7 +485,8 @@
 
             </section>
 
-            <ChatPanel />
+            <ChatPanel CityName="@CurrentCityName"
+                       ContextPlace="@(PreviewPlace?.Place)" />
 
         </aside>
 
@@ -520,6 +521,12 @@
     private GooglePlaceResult? PreviewPlace =>
         filteredPlaces.FirstOrDefault(p =>
             p.GooglePlaceId == previewPlaceId);
+
+    private string CurrentCityName =>
+        availableCities.FirstOrDefault(
+            c => c.CityID == filter.CityID)?.CName
+        ?? TripState.Request.CityName
+        ?? string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
