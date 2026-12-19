@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Rotalia.Models;
@@ -7,74 +8,139 @@ namespace Rotalia.Services
 {
     public class OpenRouteService
     {
+        private const string MatrixUrl =
+            "https://api.heigit.org/openrouteservice/v2/matrix/driving-car";
+
         private readonly HttpClient _httpClient;
         private readonly string _apiKey;
+        private readonly ILogger<OpenRouteService> _logger;
 
-        public OpenRouteService(HttpClient httpClient, IOptions<ApiAyar> apiAyar)
+        public OpenRouteService(
+            HttpClient httpClient,
+            IOptions<ApiAyar> apiAyar,
+            ILogger<OpenRouteService> logger)
         {
             _httpClient = httpClient;
             _apiKey = apiAyar.Value.OpenRouteServiceKey ?? string.Empty;
+            _logger = logger;
         }
 
-        // Verilen lokasyonlar arasındaki süre matrisini (dakika cinsinden) hesaplayıp 2 boyutlu dizi döndürür
-        public async Task<int[,]> GetDurationMatrixAsync(List<Place> places)//matrix oluştur,async donmayı önler
+        public bool IsConfigured =>
+            !string.IsNullOrWhiteSpace(_apiKey);
+
+        public async Task<int[,]> GetDurationMatrixAsync(
+            List<Place> places)
         {
             int count = places.Count;
-            int[,] matrix = new int[count, count];//iki boyutlu dizi oluşturur
+            int[,] matrix = new int[count, count];
 
-            for (int i = 0; i < count; i++)
+            if (count < 2)
+                return matrix;
+
+            if (!IsConfigured)
             {
-                for (int j = 0; j < count; j++)
+                _logger.LogWarning(
+                    "OpenRouteService API anahtarı yapılandırılmamış.");
+                return matrix;
+            }
+
+            try
+            {
+                var requestBody = new
                 {
-                    if (i == j)
+                    locations = places.Select(p => new[]
                     {
-                        matrix[i, j] = 0;
-                        continue;
+                        p.PCenterLng,
+                        p.PCenterLat
+                    }).ToArray(),
+
+                    metrics = new[] { "duration" }
+                };
+
+                using var request =
+                    new HttpRequestMessage(HttpMethod.Post, MatrixUrl);
+
+                request.Headers.TryAddWithoutValidation(
+                    "Authorization", _apiKey);
+
+                request.Content = JsonContent.Create(requestBody);
+
+                using HttpResponseMessage response =
+                    await _httpClient.SendAsync(request);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning(
+                        "OpenRouteService başarısız oldu. HTTP: {StatusCode}",
+                        (int)response.StatusCode);
+
+                    return matrix;
+                }
+
+                string json =
+                    await response.Content.ReadAsStringAsync();
+
+                using JsonDocument doc =
+                    JsonDocument.Parse(json);
+
+                JsonElement root = doc.RootElement;
+
+                if (!root.TryGetProperty(
+                    "durations", out JsonElement durations) ||
+                    durations.ValueKind != JsonValueKind.Array ||
+                    durations.GetArrayLength() != count)
+                {
+                    _logger.LogWarning(
+                        "OpenRouteService geçersiz süre matrisi döndürdü.");
+
+                    return matrix;
+                }
+
+                for (int i = 0; i < count; i++)
+                {
+                    JsonElement row = durations[i];
+
+                    if (row.ValueKind != JsonValueKind.Array ||
+                        row.GetArrayLength() != count)
+                    {
+                        _logger.LogWarning(
+                            "OpenRouteService matris satırının boyutu hatalı.");
+
+                        return new int[count, count];
                     }
 
-                    int minutes = await GetTravelTimeMinutesAsync(places[i], places[j]);//indis değeri 
-                    matrix[i, j] = minutes;
+                    for (int j = 0; j < count; j++)
+                    {
+                        JsonElement value = row[j];
+
+                        // Null veya geçersiz süreler 0 kalır.
+                        // RouteCalculator bunlar için tahmin üretecek.
+                        if (value.ValueKind != JsonValueKind.Number)
+                            continue;
+
+                        double seconds = value.GetDouble();
+
+                        if (double.IsFinite(seconds) && seconds > 0)
+                        {
+                            matrix[i, j] =
+                                (int)Math.Ceiling(seconds / 60.0);
+                        }
+                    }
                 }
+
+                return matrix;
             }
-
-            return matrix;
-        }
-
-        
-        private async Task<int> GetTravelTimeMinutesAsync(Place from, Place to)//dakika cinsinden seyahat süresi aipromax++++
-        {
-            if (string.IsNullOrWhiteSpace(_apiKey))
+            catch (Exception ex) when (
+                ex is HttpRequestException ||
+                ex is JsonException ||
+                ex is OperationCanceledException)
             {
-                return 0;
+                _logger.LogWarning(
+                    ex,
+                    "OpenRouteService isteği tamamlanamadı.");
+
+                return new int[count, count];
             }
-
-            
-            string start = $"{from.PCenterLng.ToString(CultureInfo.InvariantCulture)},{from.PCenterLat.ToString(CultureInfo.InvariantCulture)}";// OpenRouteService koordinatları boylam enlem veriyor 
-            string end = $"{to.PCenterLng.ToString(CultureInfo.InvariantCulture)},{to.PCenterLat.ToString(CultureInfo.InvariantCulture)}";
-
-            string url = $"https://api.openrouteservice.org/v2/directions/driving-car?api_key={_apiKey}&start={start}&end={end}";
-
-            HttpResponseMessage response = await _httpClient.GetAsync(url);//??
-            if (!response.IsSuccessStatusCode)
-            {
-                return 0;
-            }
-
-            string json = await response.Content.ReadAsStringAsync();
-
-            using JsonDocument doc = JsonDocument.Parse(json);
-            JsonElement root = doc.RootElement;//???????
-
-            if (root.TryGetProperty("features", out JsonElement features) && features.GetArrayLength() > 0)
-            {
-                JsonElement summary = features[0].GetProperty("properties").GetProperty("summary");
-                double durationSeconds = summary.GetProperty("duration").GetDouble();
-
-                
-                return (int)Math.Ceiling(durationSeconds / 60.0);//veri saniyeden dak,kaya döndü ,,,ceiling yukarı yuvarlıyor
-            }//int bölmesi yapıp üste yuvarlamaktan daha performanslı
-
-            return 0;
         }
     }
 }
