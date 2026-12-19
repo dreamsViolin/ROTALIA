@@ -1,9 +1,11 @@
-﻿@using Rotalia.Models
+﻿@implements IAsyncDisposable
+
+@using Rotalia.Models
 @using Rotalia.Services
 
 @inject ITravelAssistantService TravelAssistant
-@inject TripPlanningState TripState
 @inject ILogger<ChatPanel> Logger
+@inject IJSRuntime JS
 
 <section class="ai-card">
 
@@ -75,7 +77,8 @@
 
     <div class="chat-compose">
 
-        <textarea class="chat-input"
+        <textarea @ref="chatInputElement" 
+                  class="chat-input"
                   rows="3"
                   maxlength="1000"
                   @bind="draftMessage"
@@ -100,17 +103,52 @@
     <p class="ai-status">
         @if (isSending)
         {
-            <span>Şehirdeki mekanlar inceleniyor...</span>
+            <span>Gemini yanıt hazırlıyor...</span>
         }
         else
         {
-            <span>Öneriler seçilen şehrin kayıtlı mekanlarına dayanır.</span>
+            <span>Yanıtlar Gemini tarafından, görüntülenen mekanın bağlamı dikkate alınarak oluşturulur.</span>
         }
     </p>
 
 </section>
 
 @code {
+    private ElementReference chatInputElement;
+
+    private DotNetObjectReference<ChatPanel>? dotNetReference;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            dotNetReference = DotNetObjectReference.Create(this);
+
+            await JS.InvokeVoidAsync(
+                "rotaliaChat.enableEnterToSend",
+                chatInputElement,
+                dotNetReference);
+        }
+    }
+
+    [JSInvokable]
+    public Task SendFromKeyboard()
+    {
+        return SendDraftAsync();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        dotNetReference?.Dispose();
+
+        return ValueTask.CompletedTask;
+    }
+    
+    [Parameter]
+    public string CityName { get; set; } = string.Empty;
+
+    [Parameter]
+    public Place? ContextPlace { get; set; }
 
     private const string HistoricalSuggestion =
         "Ankara'da görülmesi gereken tarihi yerler neler?";
@@ -123,7 +161,7 @@
         new ChatMessage
         {
             Role = ChatMessageRole.Assistant,
-            Content = "Merhaba! Gezi planını oluştururken sana yardımcı olacağım. Şehrindeki kayıtlı mekanlardan öneriler sunabilirim."
+            Content = "Merhaba! Görüntülediğin mekan veya seçtiğin şehir hakkında sorularını yanıtlayabilirim. Bana istediğin soruyu sorabilirsin."
         }
     };
 
@@ -147,16 +185,6 @@
             return;
         }
 
-        if (!TripState.Request.CityId.HasValue)
-        {
-            errorMessage =
-                "Önce gezi bilgileri sayfasından bir şehir seçmelisin.";
-
-            return;
-        }
-
-        int cityId = TripState.Request.CityId.Value;
-
         // Yeni mesaj eklenmeden önce önceki konuşmayı al.
         // İlk karşılama mesajını Gemini geçmişine göndermiyoruz.
         List<ChatMessage> history = messages
@@ -178,7 +206,8 @@
             string assistantResponse =
                 await TravelAssistant.GetResponseAsync(
                     userMessage,
-                    cityId,
+                    CityName,
+                    ContextPlace,
                     history);
 
             messages.Add(new ChatMessage
