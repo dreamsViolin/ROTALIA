@@ -1,5 +1,4 @@
-﻿
-using Rotalia.Models;
+﻿using Rotalia.Models;
 
 namespace Rotalia.Services;
 
@@ -7,7 +6,8 @@ public interface ITravelAssistantService
 {
     Task<string> GetResponseAsync(
         string userMessage,
-        int cityId,
+        string cityName,
+        Place? contextPlace,
         IReadOnlyList<ChatMessage> conversationHistory,
         CancellationToken cancellationToken = default
     );
