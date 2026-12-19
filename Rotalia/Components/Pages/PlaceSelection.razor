@@ -82,7 +82,7 @@
 
                         @if (!string.IsNullOrWhiteSpace(previewPlace.Place.ImageURL))
                         {
-                            <img src="@previewPlace.Place.ImageURL"
+                            <img src="/api/places/@previewPlace.Place.PlaceID/photo"
                                  alt="@previewPlace.Place.PName" />
                         }
                         else

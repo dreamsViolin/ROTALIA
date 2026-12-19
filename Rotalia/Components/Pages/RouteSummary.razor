@@ -41,7 +41,7 @@
 
                         @if (!string.IsNullOrWhiteSpace(place.ImageURL))
                         {
-                            <img src="@place.ImageURL" alt="@place.PName" class="route-photo" />
+                            <img src="/api/places/@place.PlaceID/photo" alt="@place.PName" class="route-photo" />
                         }
                         else
                         {

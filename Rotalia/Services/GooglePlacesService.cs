@@ -142,7 +142,7 @@ namespace Rotalia.Services
             string? firstPhotoName = photoRefs.FirstOrDefault();
             place.ImageURL = string.IsNullOrWhiteSpace(firstPhotoName)
                 ? string.Empty
-                : $"https://places.googleapis.com/v1/{firstPhotoName}/media?maxWidthPx=800&key={GetApiKey()}";
+                : firstPhotoName;
 
             place.WorkingHours = workingHours;
             place.Rating = dto.Rating;

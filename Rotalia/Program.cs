@@ -57,4 +57,46 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
+app.MapGet("/api/places/{placeId:int}/photo", async (
+    int placeId,
+    IDbContextFactory<AppDbContext> dbFactory,
+    IHttpClientFactory httpClientFactory,
+    IConfiguration configuration) =>
+{
+    await using var db = await dbFactory.CreateDbContextAsync();
+    var place = await db.Places.AsNoTracking().FirstOrDefaultAsync(p => p.PlaceID == placeId);
+
+    if (place is null || string.IsNullOrWhiteSpace(place.ImageURL))
+    {
+        return Results.NotFound();
+    }
+
+    string? apiKey = configuration["GooglePlaces:ApiKey"];
+    if (string.IsNullOrWhiteSpace(apiKey))
+    {
+        return Results.StatusCode(StatusCodes.Status500InternalServerError);
+    }
+
+    // Eski kayıtlar için güvenlik kontrolü (eğer veritabanında hâlâ tam URL varsa doğrudan yönlendirme yapma)
+    if (place.ImageURL.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.NotFound();
+    }
+
+    string googlePhotoUrl = $"https://places.googleapis.com/v1/{place.ImageURL}/media?maxWidthPx=800&key={apiKey.Trim()}";
+
+    var client = httpClientFactory.CreateClient();
+    using var response = await client.GetAsync(googlePhotoUrl);
+
+    if (!response.IsSuccessStatusCode)
+    {
+        return Results.StatusCode((int)response.StatusCode);
+    }
+
+    var contentType = response.Content.Headers.ContentType?.ToString() ?? "image/jpeg";
+    var bytes = await response.Content.ReadAsByteArrayAsync();
+
+    return Results.File(bytes, contentType);
+});
+
 app.Run();
